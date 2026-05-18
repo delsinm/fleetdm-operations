@@ -1,0 +1,70 @@
+---
+# threat-processes-from-tmp.yml
+# FleetDM Threat Hunting Policy: No processes running from temporary directories (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Active Threat Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks that no running processes have their executable located in
+# temporary or world-writable directories. Legitimate managed software
+# never runs from /tmp/, /var/tmp/, or /Users/Shared/ — these are
+# writable by any user and are not persistent across reboots.
+#
+# Processes running from temp directories indicate:
+#   - Active malware execution from a staging location
+#   - An exploit payload executing before establishing persistent location
+#   - A dropper that downloaded and ran a binary from /tmp/
+#   - Fileless malware that wrote a component to disk temporarily
+#
+# This is a near-zero false positive policy. The only legitimate case
+# is a developer explicitly running a compiled binary from /tmp/ for
+# testing — which is still worth confirming.
+#
+# Combined with threat-fileless-processes.yml (on_disk = 0), these two
+# policies catch malware at different stages:
+#   threat-processes-from-tmp.yml   -- running from temp (has disk presence)
+#   threat-fileless-processes.yml   -- running with binary deleted (no disk)
+#
+# Action: HIGH PRIORITY — treat as active compromise until ruled out.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No processes running from temporary directories (macOS)
+  description: "[THREAT HUNTING] Checks that no running processes have their executable located in"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM processes
+      WHERE (
+        path LIKE '/tmp/%'
+        OR path LIKE '/var/tmp/%'
+        OR path LIKE '/Users/Shared/%'
+        OR path LIKE '/private/tmp/%'
+      )
+        AND pid > 1
+        AND path != ''
+    );
+  resolution: |
+    A process is running from a temporary directory -- treat as active
+    compromise until ruled out. Do NOT reboot the device (loses volatile
+    evidence).
+    Immediately:
+    1. Capture process details: ps aux | grep [path]
+    2. Get network connections: lsof -i -p [pid]
+    3. Hash the binary: shasum -a 256 [path]
+    4. Check on VirusTotal: https://www.virustotal.com
+    5. Isolate the device from the network immediately
+    6. Escalate to IR team with all collected evidence
+    7. Preserve disk image before any remediation
+    This is a high-confidence malware indicator requiring IR involvement.
+  platform: darwin
+  critical: true

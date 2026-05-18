@@ -1,0 +1,68 @@
+---
+# threat-login-items-unusual-path.yml
+# FleetDM Threat Hunting Policy: No login items from unusual paths (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Persistence Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks for login items registered from outside standard application
+# directories. Legitimate login items are installed in well-known paths:
+#   /Applications/         (managed applications)
+#   /Library/              (system-wide components)
+#   /System/               (macOS system components)
+#   ~/Applications/        (user-installed applications)
+#
+# A login item pointing to:
+#   /tmp/                  (classic malware staging path)
+#   /var/tmp/              (same)
+#   /Users/Shared/         (multi-user staging path)
+#   /private/              (hidden system paths)
+#   A hidden directory (.dotfiles)
+#
+# ...is a strong indicator of malware persistence. No legitimate managed
+# software installs login items in temporary or hidden directories.
+#
+# This policy does not require allowlisting because the path check
+# itself is the signal -- anything outside standard paths is suspicious
+# regardless of the vendor name.
+#
+# Note: on macOS Ventura+, login items registered via SMAppService appear
+# differently from older LaunchAgent-based items. This query covers the
+# startup_items table which captures both mechanisms on supported versions.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No login items from unusual paths (macOS)
+  description: "[THREAT HUNTING] Checks for login items registered from outside standard application"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM startup_items
+      WHERE path NOT LIKE '/Applications/%'
+        AND path NOT LIKE '/Library/%'
+        AND path NOT LIKE '/System/%'
+        AND path NOT LIKE '/Users/%/Applications/%'
+        AND path NOT LIKE '/usr/%'
+        AND path NOT LIKE ''
+    );
+  resolution: |
+    A login item is registered from an unusual path (not /Applications,
+    /Library, or /System). This is a strong persistence indicator.
+    Identify the item: System Settings → General → Login Items
+    Or via osquery: SELECT name, path, type FROM startup_items
+    Investigate the binary at the listed path:
+    shasum -a 256 [path]  -- hash for VirusTotal lookup
+    Do not run or open the file. If malicious: isolate the device and
+    escalate to the IR team. Remove the login item and associated binary
+    only after preserving forensic evidence (copy to secure location).
+  platform: darwin
+  critical: true

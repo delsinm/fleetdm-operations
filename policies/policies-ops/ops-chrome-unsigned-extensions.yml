@@ -1,0 +1,60 @@
+---
+# ops-chrome-unsigned-extensions.yml
+# FleetDM Operational Health Policy: No unsigned Chrome extensions installed (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Security
+# Alert priority:  HIGH
+# Auto-remediable: No — requires human investigation
+#
+# Checks that all active Chrome extensions were installed from the official
+# Chrome Web Store (from_webstore = 1). Extensions not from the Web Store
+# are either sideloaded (loaded unpacked from disk) or installed via
+# enterprise policy from an external source.
+#
+# Why unsigned / non-Web Store extensions are concerning:
+#   - They bypass Chrome's Web Store review process
+#   - They can be installed without user visibility in some configurations
+#   - Malware frequently uses sideloaded extensions for persistence and
+#     credential theft -- they have access to all browsing data
+#   - A compromised or rogue IT policy could push malicious extensions
+#
+# Legitimate exceptions:
+#   - Developer testing an extension in development
+#   - Enterprise-managed extensions pushed via Google Admin
+#     (these will show from_webstore = 0 even if legitimate)
+#   - A custom internal extension
+#
+# Action on failure: HIGH PRIORITY
+#   Identify the extension: SELECT name, identifier, path FROM chrome_extensions
+#   WHERE from_webstore = 0 AND state = 1
+#   Determine whether it is legitimate (developer tool, managed enterprise
+#   extension) or suspicious. If unrecognised, treat as a security incident.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unsigned Chrome extensions installed (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that all active Chrome extensions were installed from the official"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM chrome_extensions
+      WHERE state = 1
+        AND from_webstore = 0
+        AND name NOT LIKE '%Google%'
+    );
+  resolution: |
+    One or more Chrome extensions are loaded from outside the Chrome Web Store.
+    Identify them: run the following Fleet live query on the device:
+    SELECT name, identifier, path, version FROM chrome_extensions
+    WHERE from_webstore = 0 AND state = 1
+    If the extension is a legitimate developer or enterprise tool, document
+    the exception and add it to an allowlist. If unrecognised, remove it
+    immediately and treat as a potential security incident.
+  platform: darwin
+  critical: false

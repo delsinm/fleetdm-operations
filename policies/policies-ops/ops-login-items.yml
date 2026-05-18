@@ -1,0 +1,56 @@
+---
+# ops-login-items.yml
+# FleetDM Operational Health Policy: Login item count within normal range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Performance / Persistence
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Login items within normal range
+#
+# Checks that the number of startup items is within a normal range (≤20).
+# An excessive number of login items indicates:
+#   - Software accumulation over the device lifecycle (old agents not
+#     cleaned up after uninstallation)
+#   - Potentially unwanted software adding itself to startup
+#   - Performance degradation at login as many items launch simultaneously
+#   - In rare cases, malware persistence via login item mechanism
+#
+# The threshold of 20 is generous for a managed Mac — typical managed
+# devices have 5-15 login items from legitimate MDM-deployed software.
+# Adjust the threshold to match your fleet baseline.
+#
+# Note: this query uses the startup_items table which covers traditional
+# login items. LaunchAgents and LaunchDaemons are a separate mechanism
+# covered by the launchd table — consider a separate policy for those
+# if your threat model requires it.
+#
+# Action on failure:
+#   Review login items manually: System Settings → General → Login Items.
+#   Remove items not associated with approved managed software.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Login item count within normal range (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Login items within normal range"
+
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM startup_items
+    ) <= 20;
+  resolution: |
+    Device has an unusually high number of login items (>20). Review via
+    System Settings → General → Login Items and remove any items not
+    associated with approved managed software. Check for software that
+    was uninstalled but left its login item behind. If suspicious items
+    are found, escalate to a security investigation.
+
+  platform: darwin
+  critical: false

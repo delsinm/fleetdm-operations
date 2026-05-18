@@ -1,0 +1,57 @@
+---
+# ops-crash-reports.yml
+# FleetDM Operational Health Policy: Crash report count within normal range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Stability
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: System crash report count within normal range
+#
+# Checks that the number of .crash files in the system diagnostic reports
+# directory is below a threshold. A high crash report count indicates
+# one or more applications are crashing repeatedly, which may indicate:
+#   - Application compatibility issues with the current macOS version
+#   - Memory corruption or hardware issues
+#   - A security tool (EDR, MDM agent) in a crash loop
+#   - Malware that is unstable or being blocked by security controls
+#
+# Threshold: 10 crash reports. Normal managed Macs rarely accumulate
+# crash reports. More than 10 system-level crashes suggests a persistent
+# problem worth investigating.
+#
+# Note: this queries /Library/Logs/DiagnosticReports/ (system-wide crashes)
+# not ~/Library/Logs/DiagnosticReports/ (per-user crashes). System-level
+# crashes are more concerning and actionable from an IT perspective.
+#
+# Action on failure:
+#   Review crash reports: open Console.app → Crash Reports.
+#   Identify the repeatedly crashing application and investigate.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Crash report count within normal range (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: System crash report count within normal range"
+
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM file
+      WHERE path LIKE '/Library/Logs/DiagnosticReports/%'
+        AND filename LIKE '%.crash'
+    ) < 10;
+  resolution: |
+    Device has accumulated 10 or more system crash reports. Open Console.app
+    → Crash Reports to identify the crashing application. Common causes:
+    incompatible software version, memory issues, or a security agent in a
+    crash loop. If a security-critical agent (EDR, MDM) is crashing, escalate
+    immediately. Otherwise, reinstall or update the affected application.
+
+  platform: darwin
+  critical: false

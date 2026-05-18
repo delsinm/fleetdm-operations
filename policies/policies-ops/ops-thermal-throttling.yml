@@ -1,0 +1,63 @@
+---
+# ops-thermal-throttling.yml
+# FleetDM Operational Health Policy: No thermal throttling detected (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Hardware
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: System not under thermal stress
+#
+# macOS uses a kernel_task process to manage thermal conditions. When the
+# system overheats, macOS dramatically increases kernel_task CPU usage to
+# intentionally slow the system and reduce heat output. This manifests as
+# the CPU appearing to be "used" by kernel_task while user applications
+# become sluggish.
+#
+# Persistent thermal throttling indicates:
+#   - Blocked cooling vents (dust, fabric surfaces)
+#   - A runaway application generating excessive CPU heat
+#   - Hardware failure (fan not spinning, thermal paste degraded)
+#   - Heavy workload on an underpowered device
+#
+# kernel_task CPU threshold: checking if user_time + system_time exceeds
+# a high value as a proxy for thermal management activity. This is an
+# approximation — dedicated thermal monitoring tools are more accurate.
+#
+# Note: kernel_task values are cumulative since boot. This query is most
+# reliable on devices that have been rebooted recently. Pair with the
+# reboot policy to ensure devices are regularly restarted.
+#
+# Action on failure:
+#   Check Activity Monitor for the top CPU-consuming processes.
+#   Verify the device's cooling vents are not obstructed.
+#   Check for fan operation: sudo powermetrics --samplers smc -n 1
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No thermal throttling detected (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: System not under thermal stress"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM processes
+      WHERE name = 'kernel_task'
+        AND (user_time + system_time) > 50000000
+    );
+  resolution: |
+    Possible thermal throttling detected — kernel_task is consuming unusually
+    high CPU resources. Check Activity Monitor for runaway processes.
+    Verify cooling vents are clear. Check fan operation:
+    sudo powermetrics --samplers smc -n 1 | grep -i fan
+    If the issue persists after addressing obvious causes, escalate to
+    hardware service.
+
+  platform: darwin
+  critical: false

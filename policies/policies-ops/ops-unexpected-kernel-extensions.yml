@@ -1,0 +1,74 @@
+---
+# ops-unexpected-kernel-extensions.yml
+# FleetDM Operational Health Policy: No unexpected kernel extensions loaded (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Security
+# Alert priority: HIGH
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Kernel extensions from approved vendors only
+#
+# Checks that all loaded kernel extensions (kexts) and system extensions
+# (sext) have Team IDs from the approved vendor list. Kernel/system extensions
+# operate at the highest privilege level in macOS — below the application
+# layer, with direct hardware and OS access.
+#
+# An unexpected kernel extension could indicate:
+#   - A compromised or rogue application that obtained kernel access
+#   - Malware that achieved kernel-level persistence
+#   - A legitimate application that was not formally approved for deployment
+#   - A previously approved vendor whose software was uninstalled but whose
+#     extension remains loaded
+#
+# Approved Team IDs (update to match your deployed software):
+#   X9E956P446   CrowdStrike Falcon
+#   XNNGBP286K   Kandji
+#   LTZ54P32AY   Apple (system extensions)
+#   S8EX52NW3M   Okta
+#   2YKZ4SF9A8   SentinelOne (if deployed instead of CrowdStrike)
+#   ZMGN33MZQ3   Cisco (if Cisco Secure Endpoint is deployed)
+#
+# Add Team IDs for any other approved software that uses kernel extensions
+# (e.g. VPN clients, network monitoring tools, backup agents).
+#
+# Action on failure: HIGH PRIORITY
+#   Identify the unexpected extension immediately.
+#   Determine whether it is legitimate software not yet in the allowlist,
+#   or a potential security incident. Treat as a security incident until
+#   the extension is positively identified.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unexpected kernel extensions loaded (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Kernel extensions from approved vendors only"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM kernel_extensions
+      WHERE team_id NOT IN (
+        'X9E956P446',
+        'XNNGBP286K',
+        'LTZ54P32AY',
+        'S8EX52NW3M',
+        '2YKZ4SF9A8',
+        'ZMGN33MZQ3'
+      )
+        AND team_id != ''
+    );
+  resolution: |
+    One or more kernel extensions are loaded from an unrecognised vendor.
+    Identify the extension: systemextensionsctl list
+    If the extension is from legitimate software not in the allowlist, add
+    the Team ID to the query. If the extension cannot be identified as
+    legitimate software, treat as a potential security incident and escalate
+    immediately. Remove the extension if possible: systemextensionsctl uninstall
+
+  platform: darwin
+  critical: false

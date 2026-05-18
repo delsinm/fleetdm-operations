@@ -1,0 +1,57 @@
+---
+# ops-firefox-version.yml
+# FleetDM Operational Health Policy: Firefox version current (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Patching
+# Alert priority:  MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Checks that Mozilla Firefox is installed at a minimum required version.
+# Firefox releases new versions on a 4-week rapid release cycle, with
+# security fixes often addressing actively exploited vulnerabilities.
+#
+# Firefox is particularly common in developer, privacy-conscious, and
+# regulated industry environments. In some organisations it is the
+# mandated browser for specific internal tools.
+#
+# Version threshold: 121.0
+# Update this threshold monthly when Firefox releases a new stable version.
+# Track current stable version at: https://www.mozilla.org/en-US/firefox/notes/
+#
+# Note: Mozilla also publishes Firefox ESR (Extended Support Release) for
+# enterprise environments. ESR receives security updates but on a slower
+# feature release cycle. If your organisation deploys Firefox ESR, update
+# the version threshold to the current ESR release (e.g. 115.x).
+# For ESR, check: https://www.mozilla.org/en-US/firefox/enterprise/
+#
+# Firefox auto-updates silently in the background. If this policy fails,
+# Firefox may not have been opened recently, or auto-update may have been
+# disabled via enterprise policy.
+#
+# Action on failure:
+#   Ask the user to open Firefox -- it will check for updates on launch.
+#   If auto-update is disabled, investigate via Firefox enterprise policy.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Firefox version current (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that Mozilla Firefox is installed at a minimum required version."
+  query: >
+    SELECT 1 FROM apps
+    WHERE name = 'Firefox.app'
+      AND bundle_short_version >= '121.0';
+  resolution: |
+    Firefox is below the minimum version (121.0) or not installed.
+    Ask the user to open Firefox -- it will auto-update on launch.
+    If Firefox is not installed on this device, verify browser policy.
+    Update the version threshold in this policy monthly to track the
+    current Firefox stable or ESR release as appropriate for your deployment.
+  platform: darwin
+  critical: false

@@ -1,0 +1,62 @@
+---
+# ops-home-directory-permissions.yml
+# FleetDM Operational Health Policy: Home directories not world-readable
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Access Control
+# Alert priority:  MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Checks that user home directories under /Users are not world-readable.
+# On a single-user managed Mac, home directories should be accessible only
+# to the owning user and administrators (mode 700 or 750). World-readable
+# home directories expose user files — documents, SSH keys, browser
+# profiles, application tokens — to any other local account on the device.
+#
+# macOS sets home directories to 700 by default. A world-readable home
+# directory typically indicates a script or application has incorrectly
+# modified permissions.
+#
+# /Users/Shared and /Users/Guest are excluded as they are intentionally
+# more permissive by design.
+#
+# Action on failure:
+#   Restore correct permissions: chmod 700 /Users/[username]
+#   Investigate what changed the permissions.
+#   If the change appears deliberate, escalate to a security investigation.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: User home directories not world-readable (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that user home directories under\
+    \ /Users are not world-readable. World-readable home directories expose\
+    \ user files to any local account on the device. macOS sets home directories\
+    \ to 700 by default — a world-readable home directory indicates a\
+    \ script or application has incorrectly modified permissions."
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM file
+      WHERE directory = '/Users'
+        AND type = 'directory'
+        AND path NOT LIKE '/Users/Shared%'
+        AND path NOT LIKE '/Users/Guest%'
+        AND (
+          CAST(permissions AS INTEGER) % 10 >= 4
+        )
+    );
+  resolution: |
+    A user home directory has overly permissive access (world-readable).
+    Identify the affected directory: ls -la /Users/
+    Restore correct permissions: chmod 700 /Users/[username]
+    Verify the change: ls -la /Users/
+    Investigate what caused the permission change — a misconfigured script
+    or application is the most likely cause. If the change appears deliberate,
+    escalate to a security investigation.
+  platform: darwin
+  critical: false

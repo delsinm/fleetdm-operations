@@ -1,0 +1,69 @@
+---
+# threat-suspicious-connections.yml
+# FleetDM Threat Hunting Policy: No established connections on known C2 ports (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Network / C2 Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks for established outbound connections to ports commonly used for
+# attacker C2 (command and control) infrastructure. Unlike the listener
+# policy (which catches inbound), this catches active outbound C2 sessions.
+#
+# An ESTABLISHED connection to these ports means a process on this device
+# has successfully connected to a remote system and is maintaining an
+# active session -- this is a running C2 channel.
+#
+# Port associations:
+#   1337   LEET -- hacker tooling C2
+#   4444   Metasploit reverse shell default
+#   4445   Metasploit alternative
+#   5555   Various RAT C2 frameworks
+#   6666   IRC-based botnet C2
+#   6667   IRC-based botnet C2 (standard IRC port)
+#   8888   Some C2 frameworks, Cobalt Strike variants
+#   9999   Various backdoor C2 frameworks
+#
+# No allowlisting needed: no legitimate business application uses these
+# ports for established outbound connections. Any hit is worth investigating.
+#
+# Note: sophisticated malware increasingly uses ports 443 and 80 for C2
+# to blend with normal traffic. This policy catches less sophisticated
+# malware -- your EDR is the primary control for port 443 C2.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No established connections on known C2 ports (macOS)
+  description: "[THREAT HUNTING] Checks for established outbound connections to ports commonly used for"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM process_open_sockets s
+      JOIN processes p ON s.pid = p.pid
+      WHERE s.remote_port IN (1337, 4444, 4445, 5555, 6666, 6667, 8888, 9999)
+        AND s.state = 'ESTABLISHED'
+        AND s.remote_address NOT IN ('127.0.0.1', '::1', '')
+    );
+  resolution: |
+    An ESTABLISHED connection to a known C2 port was detected. This is
+    a high-confidence indicator of active compromise.
+    CRITICAL: Do NOT reboot or terminate the process yet -- preserve evidence.
+    Immediately:
+    1. Capture connection details: netstat -an | grep [port]
+    2. Identify process: lsof -i :[port]
+    3. Capture full process info: ps auxwww > /tmp/processes.txt
+    4. Record remote IP address for threat intelligence lookup
+    5. Isolate the device from the network
+    6. Escalate to IR team immediately with all collected data
+    7. Check remote IP in threat intel: https://www.virustotal.com/gui/ip-address/[ip]
+    Active C2 means an attacker may have interactive access to this device.
+  platform: darwin
+  critical: true

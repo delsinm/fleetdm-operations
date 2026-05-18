@@ -1,0 +1,90 @@
+---
+# threat-unexpected-listeners.yml
+# FleetDM Threat Hunting Policy: No unexpected network listeners (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Network / C2 Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# Many legitimate applications open network listeners. Before deploying,
+# baseline your environment to avoid alert fatigue:
+#
+#   SELECT p.name, p.path, l.port, l.protocol, l.address
+#   FROM listening_ports l
+#   JOIN processes p ON l.pid = p.pid
+#   WHERE l.address != '127.0.0.1'
+#   AND l.address != '::1';
+#
+# Add every legitimate result to the allowlist. Common entries:
+#   Port 1024-49151:  Registered ports, may include legitimate software
+#   rapportd:         Apple Rapport (continuity features)
+#   mDNSResponder:    Apple mDNS / Bonjour
+#   Cisco AMP:        Cisco Secure Endpoint may open local ports
+#   Various:          Developer tools, Docker, virtualization software
+#
+# IMPORTANT: The port list in the query (1337, 4444, etc.) represents
+# commonly abused ports. Add any additional known-bad ports relevant to
+# your threat intelligence. Do not remove ports from this list without
+# a confirmed legitimate reason.
+# Checks for processes listening on non-loopback interfaces on ports
+# commonly associated with malware C2, reverse shells, and RATs.
+#
+# Port associations:
+#   1337   LEET -- common in hacker tooling and CTF tools
+#   4444   Metasploit default listener port
+#   4445   Metasploit alternative
+#   5555   Android Debug Bridge / various RATs
+#   6666   IRC (legacy C2 channel), various malware
+#   6667   IRC standard port -- still used by botnets
+#   8888   Jupyter (if unexpected), various C2 frameworks
+#   9999   Various RAT and backdoor frameworks
+#
+# A legitimate production managed Mac should not have processes listening
+# on these ports on non-loopback interfaces. Listening on 127.0.0.1 is
+# excluded as it is not externally accessible.
+#
+# Context matters: a developer machine running Metasploit for red team
+# work, or a security researcher's device, may legitimately trigger this.
+# The response should be investigation, not immediate remediation.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unexpected network listeners (macOS)
+  description: "[THREAT HUNTING] Checks for processes listening on non-loopback interfaces on ports"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM listening_ports l
+      JOIN processes p ON l.pid = p.pid
+      WHERE l.port IN (1337, 4444, 4445, 5555, 6666, 6667, 8888, 9999)
+        AND l.address NOT IN ('127.0.0.1', '::1', '')
+        AND p.name NOT IN (
+          'launchd',
+          'mDNSResponder',
+          'rapportd'
+          -- ADD LEGITIMATE LISTENER PROCESSES FROM YOUR BASELINE HERE
+        )
+    );
+  resolution: |
+    A process is listening on a port associated with malware C2 or reverse
+    shells. Investigate immediately.
+    Identify the process: lsof -i :[port]
+    Get full process details: ps aux | grep [pid]
+    Check network connections: netstat -an | grep [port]
+    Hash the binary: shasum -a 256 [path]
+    Check on VirusTotal: https://www.virustotal.com
+    If confirmed malicious: isolate device, escalate to IR team.
+    If legitimate (developer tool, security research): document the
+    exception and add the process to the policy allowlist.
+  platform: darwin
+  critical: true

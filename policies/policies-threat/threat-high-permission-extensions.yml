@@ -1,0 +1,107 @@
+---
+# threat-high-permission-extensions.yml
+# FleetDM Threat Hunting Policy: No Chrome extensions with dangerous permissions (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Browser Threat Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# Some legitimate enterprise extensions use the permissions flagged here.
+# Before deploying, baseline your environment:
+#
+#   SELECT name, identifier, permissions FROM chrome_extensions
+#   WHERE state = 1
+#   AND (permissions LIKE '%debugger%'
+#        OR permissions LIKE '%nativeMessaging%'
+#        OR permissions LIKE '%proxy%');
+#
+# Common legitimate extensions with these permissions:
+#   1Password (nativeMessaging -- for vault communication)
+#   Bitwarden  (nativeMessaging -- for vault communication)
+#   Chrome DevTools extensions (debugger -- developer tools)
+#   Enterprise proxy management extensions (proxy)
+#
+# Add the identifier (not just name) of legitimate extensions to the
+# allowlist. Extension names can be spoofed; identifiers are hash-based
+# and harder to fake.
+#
+# The debugger permission is the most dangerous -- it allows an extension
+# to attach a debugger to any tab and intercept all page content including
+# banking sessions, OAuth tokens, and credentials.
+# Checks for active Chrome extensions with dangerous permissions that
+# could be used for credential theft, session hijacking, or as a
+# ransomware precursor.
+#
+# The three most dangerous Chrome extension permissions:
+#
+#   debugger:
+#     Allows attaching Chrome DevTools debugger to any open tab.
+#     An extension with this permission can intercept all page content,
+#     modify JavaScript execution, and steal session tokens and credentials
+#     from any site the user visits -- including their bank, email, and
+#     corporate applications. This is the most powerful permission available
+#     to an extension.
+#
+#   nativeMessaging:
+#     Allows the extension to communicate with native applications on disk.
+#     Used legitimately by password managers to communicate with their
+#     native helper process, but also used by malware to exfiltrate data
+#     or receive commands from local processes.
+#
+#   proxy:
+#     Allows the extension to intercept and reroute all browser network
+#     traffic. Used legitimately by enterprise proxy management but also
+#     by man-in-the-middle malware that redirects traffic through an
+#     attacker-controlled proxy to harvest credentials.
+#
+# Ransomware groups frequently compromise these extensions or install
+# malicious extensions with these permissions as a precursor to deploying
+# ransomware -- using them to harvest credentials and establish access
+# before encrypting files.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No Chrome extensions with dangerous permissions (macOS)
+  description: "[THREAT HUNTING] Checks for active Chrome extensions with dangerous permissions that"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM chrome_extensions
+      WHERE state = 1
+        AND (
+          permissions LIKE '%debugger%'
+          OR permissions LIKE '%nativeMessaging%'
+          OR permissions LIKE '%proxy%'
+        )
+        AND identifier NOT IN (
+          'aeblfdkhhhdcdjpifhhbdiojplfjncoa',  -- 1Password
+          'nkbihfbeogaeaoehlefnkodbefgpgknn',  -- MetaMask (if approved)
+          'hdokiejnpimakedhajhdlcegeplioahd'   -- 1Password (legacy)
+          -- ADD APPROVED EXTENSION IDENTIFIERS HERE
+          -- Use the identifier field, not the name (names can be spoofed)
+        )
+    );
+  resolution: |
+    A Chrome extension with dangerous permissions (debugger, nativeMessaging,
+    or proxy) is active and not in the approved allowlist.
+    Identify it: SELECT name, identifier, permissions FROM chrome_extensions
+    WHERE state = 1 AND (permissions LIKE '%debugger%' OR ...)
+    Verify the extension:
+    1. Check the identifier against known malicious extensions
+    2. Look up identifier in Chrome Web Store to verify publisher
+    3. Check extension on VirusTotal by identifier
+    If unrecognised or suspicious: disable immediately in Chrome settings,
+    report to security team. If legitimate (password manager, dev tool):
+    add the identifier to the policy allowlist with documentation.
+  platform: darwin
+  critical: true

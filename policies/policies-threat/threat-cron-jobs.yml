@@ -1,0 +1,74 @@
+---
+# threat-cron-jobs.yml
+# FleetDM Threat Hunting Policy: No unexpected cron jobs (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Persistence Detection
+# Alert priority:  MEDIUM
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# While cron is rarely used by legitimate macOS software, some tools do
+# use it (particularly older IT scripts and some backup agents).
+# Before deploying, baseline your environment:
+#
+#   SELECT command, path, minute, hour FROM crontab;
+#
+# If your environment has no crontab entries on healthy devices, this
+# policy needs no allowlisting and is low-noise by default.
+# If legitimate cron jobs exist, note the paths and add exclusions.
+#
+# macOS-specific note: Apple strongly prefers LaunchDaemons/LaunchAgents
+# over cron for scheduled tasks. The presence of any crontab entries on
+# a managed Mac is itself unusual and worth reviewing.
+# Checks for crontab entries registered outside standard system paths.
+# On macOS, cron is a legacy mechanism that Apple has largely replaced
+# with LaunchDaemons and LaunchAgents. Legitimate managed software rarely
+# uses cron on modern macOS.
+#
+# Malware and attackers use crontab for persistence because:
+#   - It is simple and well-understood
+#   - Many defenders overlook cron on macOS (assuming it's Linux-only)
+#   - User crontabs can be added without admin privileges
+#   - Cron jobs survive application uninstallation
+#   - Commonly used by cryptominers and info-stealers for re-launch
+#
+# The query checks for entries NOT in /etc/cron* (system cron, which is
+# rarely present on macOS but more expected) -- focusing on user crontabs
+# which have no legitimate use on a managed Mac.
+#
+# A crontab entry pointing at a script in /tmp/, /Users/Shared/,
+# or a dotfile directory is a high-confidence malware indicator.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unexpected cron jobs (macOS)
+  description: "[THREAT HUNTING] Checks for crontab entries registered outside standard system paths."
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM crontab
+      WHERE path NOT LIKE '/etc/%'
+        AND path NOT LIKE '/var/cron/%'
+        AND command != ''
+    );
+  resolution: |
+    Unexpected crontab entries detected. On macOS, user crontab entries
+    are unusual and should be treated as suspicious.
+    List all entries: crontab -l (as the affected user)
+    Identify the scripts being executed: cat [script-path]
+    Hash any binaries: shasum -a 256 [binary]
+    Check on VirusTotal: https://www.virustotal.com
+    Remove suspicious entries: crontab -e
+    If entries cannot be explained, escalate to IR team. This pattern
+    is commonly associated with cryptominers and info-stealers.
+  platform: darwin
+  critical: true

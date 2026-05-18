@@ -1,0 +1,52 @@
+---
+# ops-os-version-current.yml
+# FleetDM Operational Health Policy: OS version within supported range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Patching
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: OS version within one minor release of current
+#
+# An early-warning complement to the compliance os-up-to-date.yml policy.
+# While the compliance policy enforces a hard minimum version floor, this
+# policy catches devices that are falling behind before they breach
+# compliance, giving IT time to investigate and assist users who are
+# struggling to update.
+#
+# This policy uses a softer threshold (14.0) than the compliance policy,
+# representing the oldest still-supported macOS major version. Update
+# this threshold when Apple drops support for a major version.
+#
+# Supported macOS versions (update quarterly):
+#   macOS 15 Sequoia   -- current
+#   macOS 14 Sonoma    -- supported
+#   macOS 13 Ventura   -- security updates only
+#
+# Action on failure:
+#   Contact the device user to understand why the update has not been applied.
+#   Check Kandji OS Enforcement settings for deferral configuration.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: OS version within supported range (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: OS version within one minor release of current"
+
+  query: >
+    SELECT 1 FROM os_version
+    WHERE major >= 14;
+  resolution: |
+    Device is running a macOS version below the supported minimum (14.x).
+    Contact the user to assist with the update. Check Kandji → Devices →
+    [device] → OS Enforcement for deferral status. If the device cannot
+    update due to hardware incompatibility, escalate to device replacement.
+
+  platform: darwin
+  critical: false

@@ -1,0 +1,74 @@
+---
+# threat-modified-system-binaries.yml
+# FleetDM Threat Hunting Policy: No recently modified system binaries (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Rootkit / Integrity Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks for recently modified binaries in system directories. With SIP
+# (System Integrity Protection) enabled, this should be impossible via
+# normal means. A hit here means either:
+#
+#   1. SIP was disabled (already caught by sip-enabled.yml compliance policy)
+#      AND a binary was modified -- strongly suggests rootkit activity
+#
+#   2. An OS update was applied -- system binaries legitimately change
+#      during OS updates (false positive, correlate with OS update events)
+#
+#   3. A very sophisticated rootkit that bypassed SIP -- extremely rare
+#      but the most serious possible finding
+#
+# The 24-hour window (86400 seconds) catches modifications that occurred
+# recently. On a stable system without recent OS updates, no system
+# binaries should change.
+#
+# False positive mitigation: if this fires after an OS update, the
+# timing will correlate clearly with the update. Check:
+#   softwareupdate --history
+# If the modification timestamps align with an update, it is likely
+# a false positive. If they do not, treat as a serious incident.
+#
+# Directories checked: /usr/bin/, /usr/sbin/, /bin/, /sbin/
+# These contain core system utilities. Modification here indicates
+# deep system compromise.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No recently modified system binaries (macOS)
+  description: "[THREAT HUNTING] Checks for recently modified binaries in system directories. With SIP"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM file
+      WHERE (
+        directory = '/usr/bin'
+        OR directory = '/usr/sbin'
+        OR directory = '/bin'
+        OR directory = '/sbin'
+      )
+        AND mtime > (strftime('%s', 'now') - 86400)
+        AND type = 'regular'
+    );
+  resolution: |
+    A system binary was modified within the last 24 hours. Correlate with
+    recent OS updates first: softwareupdate --history
+    If modification times align with an OS update -- likely a false positive.
+    If NOT correlated with an update -- treat as a critical security incident.
+    Do NOT reboot until forensic evidence is captured:
+    1. List modified files: find /usr/bin /usr/sbin /bin /sbin -newer /tmp -type f
+    2. Hash all system binaries: shasum -a 256 /usr/bin/* > /tmp/hashes.txt
+    3. Check SIP status: csrutil status (if disabled -- confirm rootkit)
+    4. Isolate device immediately
+    5. Escalate to IR team -- this is a critical finding
+    6. Preserve disk image before any remediation
+  platform: darwin
+  critical: true

@@ -1,0 +1,90 @@
+---
+# threat-fileless-processes.yml
+# FleetDM Threat Hunting Policy: No fileless processes detected (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Active Threat Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# Some legitimate processes appear as on_disk = 0 due to how they are
+# loaded (scripts, JIT-compiled code, some sandboxed processes). Before
+# deploying, baseline your environment:
+#
+#   SELECT name, path, pid FROM processes WHERE on_disk = 0 AND pid > 1;
+#
+# Common false positives to add to the exclusion list:
+#   mdworker_shared    (Spotlight indexing worker)
+#   com.apple.WebKit   (WebKit web processes)
+#   Various sandboxed browser processes
+#
+# The on_disk = 0 flag in osquery indicates that the process executable
+# path no longer exists on disk -- not that the process was never on disk.
+# Some system processes legitimately show this state.
+#
+# Focus your investigation on processes from non-Apple paths where
+# on_disk = 0, particularly from /tmp/, /Users/, or /Applications/.
+# Checks for running processes whose executable is no longer present on
+# disk. The on_disk = 0 flag means the binary that launched the process
+# has since been deleted -- a classic fileless malware technique.
+#
+# Why attackers delete their binary after launching:
+#   - Prevents forensic discovery via file scanning
+#   - Avoids EDR file-based detection (no file to scan)
+#   - The process continues running in memory with full functionality
+#   - Makes incident response harder (binary evidence is gone)
+#   - Commonly used by sophisticated malware and APT tooling
+#
+# Fileless malware after launching typically:
+#   1. Writes binary to disk in a temp location
+#   2. Executes the binary (process starts)
+#   3. Deletes the binary from disk
+#   4. Continues running in memory as an orphaned process
+#
+# This technique is specifically designed to evade file-based AV and
+# some EDR products that focus on on-disk files. osquery's on_disk
+# field catches exactly this evasion.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No fileless processes detected (macOS)
+  description: "[THREAT HUNTING] Checks for running processes whose executable is no longer present on"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM processes
+      WHERE on_disk = 0
+        AND pid > 1
+        AND name NOT LIKE 'com.apple.%'
+        AND name NOT IN (
+          'mdworker_shared',
+          'mdworker',
+          'com.apple.WebKit.Networking',
+          'com.apple.WebKit.WebContent'
+          -- ADD LEGITIMATE on_disk=0 PROCESSES FROM YOUR BASELINE HERE
+        )
+    );
+  resolution: |
+    A process is running with its executable deleted from disk (fileless
+    technique). This is a high-confidence indicator of sophisticated malware.
+    CRITICAL: Do NOT reboot -- all evidence will be lost.
+    Immediately capture volatile evidence:
+    1. Full process list: ps auxwww > /tmp/processes.txt
+    2. Network connections: netstat -an > /tmp/netstat.txt
+    3. Process memory map: vmmap [pid] > /tmp/vmmap_[pid].txt
+    4. Open files: lsof -p [pid] > /tmp/lsof_[pid].txt
+    5. Isolate device from network immediately
+    6. Escalate to IR team with all evidence
+    7. Acquire memory image before shutdown if IR capability exists
+    Do not attempt remediation without IR guidance.
+  platform: darwin
+  critical: true

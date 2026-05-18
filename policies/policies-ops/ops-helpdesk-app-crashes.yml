@@ -1,0 +1,70 @@
+---
+# ops-helpdesk-app-crashes.yml
+# FleetDM Operational Health Policy: No repeated crashes in high-ticket applications (macOS)
+#
+# OPERATIONAL HEALTH POLICY — HELPDESK DEFLECTION
+# ------------------------------------------------
+# This policy is designed to surface conditions that will generate helpdesk
+# tickets if left unaddressed. Use it to reach out to users proactively
+# before they experience symptoms and contact the helpdesk.
+#
+# Category:        Helpdesk / Stability
+# Alert priority:  MEDIUM
+# Auto-remediable: No — requires proactive outreach to user
+#
+# Checks that key productivity and communication applications have not
+# accumulated crash reports in the user's crash log directory. Targets
+# the specific applications that generate the highest volume of helpdesk
+# tickets when crashing:
+#
+#   Zoom      -- crashes before/during meetings generate immediate tickets
+#   Slack     -- crashes during work hours generate tickets quickly
+#   Microsoft -- Word, Excel, PowerPoint, Teams crashes are common tickets
+#
+# Threshold: 3 crash reports per monitored application
+# Three crashes indicates a persistent problem, not a one-off event.
+# One or two crashes may be transient; three or more suggests a
+# reproducible issue worth proactive investigation.
+#
+# This policy checks ~/Library/Logs/DiagnosticReports/ (user-level crashes)
+# rather than /Library/Logs/DiagnosticReports/ (system-level crashes)
+# checked by ops-crash-reports.yml. These are distinct and complementary:
+#   ops-crash-reports.yml         -- system-wide crash accumulation
+#   ops-helpdesk-app-crashes.yml  -- specific high-ticket app crashes per user
+#
+# Action on failure:
+#   Identify which app is crashing: ls ~/Library/Logs/DiagnosticReports/
+#   Contact the user proactively before they file a ticket.
+#   Common resolutions:
+#     Zoom:      update Zoom, clear cache (~/.zoomus/), reinstall
+#     Slack:     update Slack, clear cache (~/Library/Application Support/Slack/)
+#     Microsoft: run Microsoft AutoUpdate, repair Office via reinstall
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No repeated crashes in high-ticket applications (macOS)
+  description: "[HELPDESK DEFLECTION] Checks that key productivity and communication applications have not"
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM file
+      WHERE directory LIKE '/Users/%/Library/Logs/DiagnosticReports'
+        AND (
+          filename LIKE 'zoom%'
+          OR filename LIKE 'Zoom%'
+          OR filename LIKE 'Slack%'
+          OR filename LIKE 'Microsoft%'
+          OR filename LIKE 'Teams%'
+        )
+        AND filename LIKE '%.crash'
+    ) < 3;
+  resolution: |
+    Three or more crash reports found for high-ticket applications (Zoom,
+    Slack, Microsoft Office/Teams). Contact the user proactively.
+    Identify the crashing app: ls ~/Library/Logs/DiagnosticReports/ | grep -E 'zoom|Slack|Microsoft|Teams'
+    Zoom: update via zoom.us/download, clear cache at ~/.zoomus/
+    Slack: update via slack.com/downloads, clear ~/Library/Application Support/Slack/Cache/
+    Microsoft: run Microsoft AutoUpdate, or reinstall from https://aka.ms/office-install
+    If crashes persist after update and reinstall, escalate to the vendor.
+  platform: darwin
+  critical: false

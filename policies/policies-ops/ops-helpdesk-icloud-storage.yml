@@ -1,0 +1,66 @@
+---
+# ops-helpdesk-icloud-storage.yml
+# FleetDM Operational Health Policy: iCloud storage not exceeded (macOS)
+#
+# OPERATIONAL HEALTH POLICY — HELPDESK DEFLECTION
+# ------------------------------------------------
+# This policy is designed to surface conditions that will generate helpdesk
+# tickets if left unaddressed. Use it to reach out to users proactively
+# before they experience symptoms and contact the helpdesk.
+#
+# Category:        Helpdesk / Storage
+# Alert priority:  LOW
+# Auto-remediable: No — requires proactive outreach to user
+#
+# Checks that iCloud storage has not been exceeded. A full iCloud account
+# is one of the most common helpdesk tickets on Mac fleets because it
+# affects multiple user-visible features simultaneously:
+#
+#   - Files in iCloud Drive stop syncing (users can't access files on
+#     other devices or colleagues can't share files with them)
+#   - Photos library stops backing up (users lose protection against
+#     device loss)
+#   - iCloud Keychain stops syncing (passwords don't appear on new devices)
+#   - Keynote, Pages, Numbers stop auto-saving to iCloud
+#   - Mail may stop syncing if using iCloud Mail
+#
+# All of these generate separate helpdesk tickets but have the same root
+# cause. Catching the storage exceeded condition proactively lets IT reach
+# out with a single solution rather than triaging multiple symptoms.
+#
+# Note: iCloud storage state is exposed via managed_policies on some macOS
+# versions but the key name may vary. This query uses the most common key.
+# If this policy produces no results (all pass) but you know some users
+# have full iCloud, verify the key name on your macOS version:
+#   defaults read MobileMeAccounts
+#
+# Action on failure:
+#   Reach out to the user and advise them to either:
+#   1. Upgrade their iCloud storage plan (Apple ID → iCloud → Manage)
+#   2. Free up space by removing old files, photos, or backups
+#   3. Move data to the approved corporate storage solution
+
+apiVersion: v1
+kind: policy
+spec:
+  name: iCloud storage not exceeded (macOS)
+  description: "[HELPDESK DEFLECTION] Checks that iCloud storage has not been exceeded. A full iCloud account"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM managed_policies
+      WHERE domain = 'com.apple.icloud'
+        AND name = 'StorageQuotaExceeded'
+        AND value = '1'
+    );
+  resolution: |
+    iCloud storage is full. Reach out proactively to the user before they
+    experience sync failures. Advise them to:
+    1. Upgrade iCloud storage: Apple menu → System Settings → [Name] →
+    iCloud → Manage Account Storage → Upgrade
+    2. Free space: remove old iCloud Drive files, Photos, or device backups
+    3. Move data to the approved corporate storage solution (Google Drive,
+    SharePoint, etc.) if iCloud is not the primary storage platform.
+    Ticket deflection: contacting the user now prevents multiple tickets
+    from individual sync failures (Files, Photos, Keychain, etc.).
+  platform: darwin
+  critical: false

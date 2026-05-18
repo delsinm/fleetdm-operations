@@ -1,0 +1,59 @@
+---
+# ops-helpdesk-update-stale.yml
+# FleetDM Operational Health Policy: macOS software update completed within 7 days (macOS)
+#
+# OPERATIONAL HEALTH POLICY — HELPDESK DEFLECTION
+# ------------------------------------------------
+# This policy is designed to surface conditions that will generate helpdesk
+# tickets if left unaddressed. Use it to reach out to users proactively
+# before they experience symptoms and contact the helpdesk.
+#
+# Category:        Helpdesk / Patching
+# Alert priority:  LOW
+# Auto-remediable: No — requires proactive outreach to user
+#
+# Checks that a successful macOS software update has occurred within the
+# last 7 days. This is a proactive helpdesk deflection policy -- it catches
+# devices in the window between "update available" and "update installed"
+# before the user experiences a degraded update prompt UX or calls IT.
+#
+# Why this generates tickets:
+#   - macOS repeatedly prompts users to restart for pending updates
+#   - Users who defer too long start calling IT asking "why does my Mac
+#     keep asking me to update?"
+#   - Devices that can't update (full disk, insufficient space) surface
+#     here before becoming a compliance failure
+#   - Devices on a slow network or corporate proxy that fail to download
+#     updates silently appear here
+#
+# LastSuccessfulDate is set by the SoftwareUpdate framework after a
+# successful update install. A device that has never run an update, or
+# whose last update was more than 7 days ago, will fail this check.
+#
+# Note: 604800 seconds = 7 days. Adjust if your Kandji OS Enforcement
+# deferral window is longer than 7 days.
+#
+# Action on failure:
+#   Check Kandji → Devices → [device] → OS Enforcement for update status.
+#   Reach out to the user to prompt a restart if updates are pending.
+#   If the device can't update, investigate disk space or network issues.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: macOS software update completed within 7 days (macOS)
+  description: "[HELPDESK DEFLECTION] Checks that a successful macOS software update has occurred within the"
+  query: >
+    SELECT 1 FROM managed_policies
+    WHERE domain = 'com.apple.SoftwareUpdate'
+      AND name = 'LastSuccessfulDate'
+      AND (strftime('%s', 'now') - CAST(value AS INTEGER)) < 604800;
+  resolution: |
+    macOS has not completed a software update in the past 7 days.
+    Check Kandji → Devices → [device] → OS Enforcement for pending
+    update status. Reach out proactively to the user to prompt a
+    restart if updates are downloaded but waiting. If updates are not
+    downloading, investigate disk space (ops-disk-space-available) and
+    network connectivity. Check: softwareupdate -l to see available updates.
+  platform: darwin
+  critical: false

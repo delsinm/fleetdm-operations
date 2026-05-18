@@ -1,0 +1,60 @@
+---
+# ops-pending-restart.yml
+# FleetDM Operational Health Policy: No pending system restart required (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Patching
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: No pending restart from software updates
+#
+# Checks that macOS does not have a pending restart flag set, which occurs
+# after software updates are downloaded and installed but not yet applied.
+# Updates cannot take effect until the device restarts — a device in this
+# state is running old software even though updates appear installed.
+#
+# This is a common fleet health issue:
+#   - Users dismiss restart prompts repeatedly
+#   - Kandji OS Enforcement may have a long deferral window
+#   - Devices on a dock that users don't restart for weeks
+#
+# This policy surfaces those devices so IT can follow up and ensure
+# updates are actually applied, not just downloaded.
+#
+# Note: the managed_policies table approach checks for the RestartRequired
+# flag set by Software Update. On Apple Silicon devices, some security
+# patches are applied via Rapid Security Responses without a full restart —
+# these will not set this flag.
+#
+# Action on failure:
+#   Notify the user to restart at their next opportunity.
+#   Check Kandji OS Enforcement for deadline configuration.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No pending system restart required (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: No pending restart from software updates"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM managed_policies
+      WHERE domain = 'com.apple.SoftwareUpdate'
+        AND name = 'RestartRequired'
+        AND value = '1'
+    );
+  resolution: |
+    Device has pending updates requiring a restart. Notify the user to restart
+    at their next opportunity. Check Kandji → Devices → [device] → OS
+    Enforcement for pending restart deadline. If the user is chronically
+    deferring restarts, reduce the maximum deferral window in the Kandji
+    OS Enforcement configuration.
+
+  platform: darwin
+  critical: false

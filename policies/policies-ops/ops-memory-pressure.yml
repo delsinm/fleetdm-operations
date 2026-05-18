@@ -1,0 +1,57 @@
+---
+# ops-memory-pressure.yml
+# FleetDM Operational Health Policy: Memory pressure normal (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Performance
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Memory pressure / swap activity
+#
+# Checks that the system is not under significant memory pressure by
+# monitoring swap page-in activity. High swap_ins indicate the system is
+# actively moving memory to disk because physical RAM is exhausted.
+#
+# Why this matters operationally:
+#   - Severe performance degradation (disk I/O is 100-1000x slower than RAM)
+#   - User productivity impact — applications become unresponsive
+#   - Can indicate a memory leak in a running application
+#   - On devices with Apple Silicon + flash storage, excessive swap
+#     accelerates SSD wear
+#
+# swap_ins threshold: 5,000,000 pages (~20GB of swap activity)
+# This is a high threshold to avoid false positives — it catches genuinely
+# memory-constrained devices, not normal transient pressure.
+#
+# Note: swap_ins is a cumulative counter since last boot. On devices that
+# rarely reboot this will naturally increase. Pair with the reboot policy
+# to identify devices that may benefit from a restart.
+#
+# Action on failure:
+#   Investigate which processes are consuming the most memory.
+#   Consider a RAM upgrade or device replacement for persistently affected devices.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Memory pressure normal (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Memory pressure / swap activity"
+
+  query: >
+    SELECT 1 FROM virtual_memory_info
+    WHERE swap_ins < 5000000;
+  resolution: |
+    System is under significant memory pressure. Investigate via:
+    Activity Monitor → Memory → sort by Memory column
+    Identify memory-hungry processes and restart or uninstall as appropriate.
+    If the device is persistently constrained, consider a RAM upgrade or
+    device replacement. A system restart may temporarily relieve pressure.
+
+  platform: darwin
+  critical: false
