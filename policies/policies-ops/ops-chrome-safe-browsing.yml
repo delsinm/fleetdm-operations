@@ -1,0 +1,58 @@
+---
+# ops-chrome-safe-browsing.yml
+# FleetDM Operational Health Policy: Chrome Safe Browsing enabled (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Security
+# Alert priority:  MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Checks that Chrome Safe Browsing is enabled via a managed policy.
+# Safe Browsing provides real-time protection against:
+#   - Known phishing sites
+#   - Malware distribution sites
+#   - Dangerous file downloads
+#   - Social engineering attacks
+#
+# Safe Browsing is enabled by default in Chrome but can be disabled via
+# enterprise policy (SafeBrowsingEnabled = 0) or by the user in settings.
+# This policy checks that it is enforced via managed policy rather than
+# left to user discretion.
+#
+# For environments with a dedicated secure web gateway or DNS filtering,
+# Safe Browsing provides complementary (not redundant) protection:
+#   DNS filtering blocks at the domain level
+#   Safe Browsing blocks at the URL level (more granular)
+#
+# Note: this checks for the managed policy setting. If Safe Browsing is
+# enabled via user settings (not managed policy), this policy will fail
+# even though Safe Browsing is functionally active. Deploy a Chrome
+# managed policy profile via Kandji to enforce it and satisfy this check.
+#
+# Action on failure:
+#   Deploy a Chrome managed policy via Kandji setting SafeBrowsingEnabled
+#   to true. Verify via Chrome settings: chrome://policy
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Chrome Safe Browsing enabled (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that Chrome Safe Browsing is enabled via a managed policy."
+  query: >
+    SELECT 1 FROM managed_policies
+    WHERE domain = 'com.google.Chrome'
+      AND name = 'SafeBrowsingEnabled'
+      AND value = '1';
+  resolution: |
+    Chrome Safe Browsing is not enforced via managed policy. Deploy a Kandji
+    custom profile setting com.google.Chrome SafeBrowsingEnabled to true.
+    Verify the policy is applied: open Chrome and navigate to chrome://policy
+    and confirm SafeBrowsingEnabled is listed as true. Without a managed
+    policy, users can disable Safe Browsing in Chrome settings.
+  platform: darwin
+  critical: false

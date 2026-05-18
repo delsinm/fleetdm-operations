@@ -1,0 +1,53 @@
+---
+# ops-reboot-recent.yml
+# FleetDM Operational Health Policy: System rebooted within 30 days (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Stability
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: System has been rebooted within 30 days
+#
+# Devices that have not rebooted in 30 or more days commonly have:
+#   - Pending OS and software updates waiting for restart to apply
+#   - Accumulated memory usage from applications with slow leaks
+#   - Stale network connections and cached state
+#   - macOS may suppress certain security features until reboot
+#
+# 30 days is a reasonable threshold for a managed fleet. Devices that
+# never reboot are usually lid-closed most of the time (not truly rebooted
+# by closing the lid) or belong to users who resist updates.
+#
+# Note: last_reboot_time in osquery reflects the Unix epoch timestamp of
+# the last system boot. The query calculates seconds since that time and
+# compares to 2592000 (30 × 24 × 60 × 60 seconds).
+#
+# Action on failure:
+#   Notify the user that a restart is needed for pending updates and system
+#   health. If using Kandji OS Enforcement, verify the reboot deadline is
+#   being enforced.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: System rebooted within 30 days (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: System has been rebooted within 30 days"
+
+  query: >
+    SELECT 1 FROM system_info
+    WHERE (strftime('%s', 'now') - CAST(last_reboot_time AS INTEGER)) < 2592000;
+  resolution: |
+    Device has not been rebooted in over 30 days. Notify the user to restart
+    at their next opportunity to apply pending updates and clear accumulated
+    system state. Check Kandji OS Enforcement for pending restart deadlines.
+    If the device belongs to a user who is chronically non-compliant with
+    restart requests, escalate to management.
+
+  platform: darwin
+  critical: false

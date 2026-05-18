@@ -1,0 +1,58 @@
+---
+# ops-mdm-profile-count.yml
+# FleetDM Operational Health Policy: MDM profile count within expected range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       MDM Health
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: MDM configuration profile count sanity check
+#
+# Checks that the number of installed MDM configuration profiles is within
+# an expected range. Deviations in either direction are worth investigating:
+#
+#   Too few profiles (< 5):
+#     MDM profile delivery may have failed. The device may be missing
+#     security controls that depend on managed profiles (screensaver,
+#     password policy, firewall, etc.). This is the more concerning case.
+#
+#   Too many profiles (> 50):
+#     Profile accumulation from previous MDM systems, repeated re-enrollment,
+#     or a misconfigured MDM pushing duplicate profiles. Can cause profile
+#     conflicts and unpredictable policy application.
+#
+# Adjust the thresholds (5 and 50) to match your fleet baseline. Run a
+# query against compliant devices to establish the typical range:
+#   SELECT COUNT(*) FROM mdm_managed_profiles GROUP BY device_id;
+#
+# Action on failure (too few):
+#   Verify Kandji enrollment status and trigger a blankpush.
+# Action on failure (too many):
+#   Review installed profiles in System Settings → Privacy & Security →
+#   Profiles and remove duplicates or stale profiles from previous MDMs.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: MDM profile count within expected range (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: MDM configuration profile count sanity check"
+
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM mdm_managed_profiles
+    ) BETWEEN 5 AND 50;
+  resolution: |
+    Profile count is outside the expected range (5-50). Too few profiles:
+    verify Kandji enrollment and trigger a blankpush to re-apply the
+    blueprint. Too many profiles: review System Settings → Privacy & Security
+    → Profiles for duplicates from previous MDM systems and remove stale
+    profiles. Adjust the threshold range to match your fleet baseline.
+
+  platform: darwin
+  critical: false

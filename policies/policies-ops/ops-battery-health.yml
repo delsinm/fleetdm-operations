@@ -1,0 +1,53 @@
+---
+# ops-battery-health.yml
+# FleetDM Operational Health Policy: Battery health good (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Hardware
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Battery health
+#
+# Checks that the battery health status is 'Good' and the cycle count is
+# below 1000. Apple considers a battery consumable and expects degradation
+# after 1000 charge cycles. Beyond this point:
+#
+#   - Battery capacity drops significantly (commonly to 60-70% of original)
+#   - Unexpected shutdowns become more likely under load
+#   - macOS may show "Service Recommended" in System Settings → Battery
+#
+# This is an early warning policy — catching batteries before they cause
+# unexpected shutdowns during meetings or travel, not after.
+#
+# Cycle count threshold: 1000 (Apple's rated cycle life for most MacBooks)
+# Update this threshold for older device models with lower rated cycle counts.
+#
+# Action on failure:
+#   Schedule a battery replacement via your device management workflow.
+#   This is not auto-remediable — requires physical hardware service.
+#   Priority: low — plan replacement within 30-60 days.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Battery health good (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Battery health"
+
+  query: >
+    SELECT 1 FROM battery
+    WHERE health = 'Good'
+      AND cycle_count < 1000;
+  resolution: |
+    Battery health is degraded or cycle count exceeds 1000. Schedule a
+    battery replacement via your hardware service workflow. Check current
+    status in System Settings → Battery → Battery Health. This cannot be
+    remediated remotely — physical service is required.
+
+  platform: darwin
+  critical: false

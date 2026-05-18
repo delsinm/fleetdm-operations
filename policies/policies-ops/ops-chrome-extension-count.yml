@@ -1,0 +1,52 @@
+---
+# ops-chrome-extension-count.yml
+# FleetDM Operational Health Policy: Chrome extension count within normal range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Performance
+# Alert priority:  LOW
+# Auto-remediable: No — requires human investigation
+#
+# Checks that the number of active Chrome extensions is within a normal
+# range. Each installed extension:
+#   - Adds JavaScript execution to every page load (performance impact)
+#   - May have access to browsing history, cookies, and page content
+#   - Represents an additional attack surface and supply chain risk
+#   - Can be silently updated to malicious versions if the developer
+#     account is compromised (supply chain attack vector)
+#
+# Threshold: 20 extensions
+# This is generous for most users. Power users and developers may have
+# more, but 20+ extensions on a general workforce device suggests
+# extension accumulation that should be reviewed.
+#
+# Note: this counts active (enabled) extensions only. Disabled extensions
+# are not included in the count as they do not execute.
+#
+# Action on failure:
+#   Review extensions with the user: chrome://extensions
+#   Remove extensions that are no longer needed or unrecognised.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Chrome extension count within normal range (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that the number of active Chrome extensions is within a normal"
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM chrome_extensions
+      WHERE state = 1
+    ) <= 20;
+  resolution: |
+    Chrome has more than 20 active extensions installed. Review with the user:
+    open Chrome and navigate to chrome://extensions
+    Remove extensions that are no longer needed, unrecognised, or duplicated
+    in function. Audit for any extensions with broad permissions
+    (access to all sites) that are not clearly necessary.
+  platform: darwin
+  critical: false

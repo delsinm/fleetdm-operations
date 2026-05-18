@@ -1,0 +1,57 @@
+---
+# ops-filevault-in-progress.yml
+# FleetDM Operational Health Policy: FileVault encryption not in progress (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Security
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: FileVault is not currently encrypting
+#
+# Checks that no disk is currently mid-encryption. A device that is actively
+# encrypting via FileVault is in a transitional state:
+#   - Data is not yet fully protected (partially encrypted disk)
+#   - Performance is degraded during the encryption process
+#   - If interrupted (power loss, kernel panic), the disk may need recovery
+#
+# This condition is expected briefly after a new device is enrolled or
+# FileVault is newly enabled, but should resolve within a few hours on
+# modern Apple Silicon hardware. If a device is stuck in this state for
+# more than 24 hours, investigation is warranted.
+#
+# Note: this is distinct from FileVault being off (caught by disk-encryption.yml).
+# This catches the transient in-progress state that compliance policies miss.
+#
+# Action on failure:
+#   Check encryption progress: fdesetup status
+#   If stuck, verify the device has sufficient power and is not in low
+#   power mode. A restart may resume interrupted encryption.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: FileVault encryption not in progress (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: FileVault is not currently encrypting"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM disk_encryption
+      WHERE encrypted = 0
+        AND type = 'disk'
+    );
+  resolution: |
+    FileVault encryption is in progress or has stalled. Check status:
+    fdesetup status
+    If encryption has been in progress for more than 24 hours, investigate:
+    ensure the device is plugged in (not on battery), not in low power mode,
+    and has sufficient disk space. A restart may be required to resume
+    stalled encryption. Check Kandji → Devices → [device] → FileVault status.
+
+  platform: darwin
+  critical: false

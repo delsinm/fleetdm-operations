@@ -1,0 +1,77 @@
+---
+# threat-ransom-notes.yml
+# FleetDM Threat Hunting Policy: No ransom note files detected (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Ransomware Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks for files with names matching common ransomware note patterns.
+# While finding a ransom note means encryption has already occurred, early
+# detection (within the hour via drift check) significantly changes the
+# containment and recovery options available.
+#
+# Why fast detection matters after ransomware:
+#   - Ransomware typically encrypts for hours before completing
+#   - Early detection may mean only partial encryption occurred
+#   - Unencrypted backups can still be isolated before ransomware
+#     reaches backup destinations
+#   - Network shares may not yet be fully encrypted
+#   - Other devices on the network may not yet be compromised
+#
+# Common ransom note filename patterns covered:
+#   DECRYPT_*          LockBit, REvil variants
+#   README*RANSOM*     Various ransomware families
+#   HOW_TO_RECOVER*    BlackCat/ALPHV, Conti variants
+#   YOUR_FILES*        Dharma, Phobos variants
+#   RESTORE_FILES*     Hive, BlackMatter variants
+#   HELP_DECRYPT*      CryptoLocker variants
+#   !!!README!!!*      Various families
+#
+# The 24-hour window catches notes from active or very recent attacks.
+# Adjust the time window if you want a longer or shorter lookback.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No ransom note files detected (macOS)
+  description: "[THREAT HUNTING] Checks for files with names matching common ransomware note patterns."
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM file
+      WHERE (
+        filename LIKE 'DECRYPT_%'
+        OR filename LIKE '%README%RANSOM%'
+        OR filename LIKE 'HOW_TO_RECOVER%'
+        OR filename LIKE 'YOUR_FILES%'
+        OR filename LIKE 'RESTORE_FILES%'
+        OR filename LIKE 'HELP_DECRYPT%'
+        OR filename LIKE '!!!README!!!%'
+      )
+        AND mtime > (strftime('%s', 'now') - 86400)
+        AND directory LIKE '/Users/%'
+    );
+  resolution: |
+    RANSOMWARE DETECTED -- treat as an active incident requiring immediate
+    coordinated response. Do not attempt individual remediation.
+    IMMEDIATELY:
+    1. Isolate the device from all networks (Wi-Fi, Ethernet, VPN)
+    2. Do NOT shut down -- preserve volatile evidence and active processes
+    3. Alert IR team and management immediately
+    4. Identify the ransom note: find /Users -name 'DECRYPT_*' -o -name 'HOW_TO_RECOVER*'
+    5. Document which directories are affected
+    6. Check if backups are still intact and isolate backup systems
+    7. Identify other devices that may be compromised
+    8. Preserve disk image for forensics before any recovery action
+    9. Engage cyber insurance and legal counsel if required
+    Speed of containment determines the scope of damage.
+  platform: darwin
+  critical: true

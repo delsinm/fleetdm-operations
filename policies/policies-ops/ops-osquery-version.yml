@@ -1,0 +1,53 @@
+---
+# ops-osquery-version.yml
+# FleetDM Operational Health Policy: osquery agent version current (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Monitoring Infrastructure
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: osquery agent is running a current version
+#
+# osquery is the engine that powers all Fleet policies. An outdated osquery
+# agent may have:
+#   - Missing osquery table support (queries against new tables will fail
+#     silently, returning no rows — appearing as a compliance failure)
+#   - Known bugs in query execution that produce incorrect results
+#   - Security vulnerabilities in the agent itself
+#   - Incompatibilities with newer Fleet server versions
+#
+# This is a meta-policy: it verifies the monitoring infrastructure itself
+# is healthy. An outdated osquery on 10% of devices means 10% of your
+# compliance data may be unreliable.
+#
+# Current minimum: 5.10.0 (update quarterly)
+# Check the Fleet server release notes for the recommended minimum osquery
+# version for your Fleet server version.
+#
+# Action on failure:
+#   Re-deploy the Fleet osquery package via Kandji to update the agent.
+#   Fleet manages osquery version via its agent options configuration.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: osquery agent version current (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: osquery agent is running a current version"
+
+  query: >
+    SELECT 1 FROM osquery_info
+    WHERE version >= '5.10.0';
+  resolution: |
+    osquery agent is below the minimum supported version (5.10.0). Re-deploy
+    the Fleet osquery package via Kandji to update the agent. Check Fleet →
+    Settings → Agent Options for the configured package version. Verify the
+    device is correctly enrolled in Fleet after the update.
+
+  platform: darwin
+  critical: false

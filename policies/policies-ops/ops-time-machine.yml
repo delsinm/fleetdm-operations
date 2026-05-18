@@ -1,0 +1,55 @@
+---
+# ops-time-machine.yml
+# FleetDM Operational Health Policy: Time Machine configured (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Backup
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Time Machine is configured and running
+#
+# A secondary backup check for devices that may not have a third-party
+# backup agent (Druva, Backblaze, CrashPlan) installed. Time Machine is
+# macOS's built-in backup mechanism and provides local or network-based
+# versioned backups.
+#
+# This policy checks that the Time Machine backup daemon (backupd) is
+# loaded and configured to run automatically. It does not verify that
+# a recent backup has completed successfully — check Time Machine
+# backup recency in the Kandji device view or via a scheduled query.
+#
+# Note: if your organisation has standardised on a third-party backup
+# solution (backup-agent-running.yml), this policy may produce false
+# positives on devices that are correctly backed up via that solution
+# but do not have Time Machine configured. In that case, this policy
+# is redundant and can be excluded from the watchlist.
+#
+# Action on failure:
+#   Configure a Time Machine backup destination via Kandji custom script,
+#   or verify the approved third-party backup agent is running instead.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Time Machine configured (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Time Machine is configured and running"
+
+  query: >
+    SELECT 1 FROM launchd
+    WHERE name = 'com.apple.backupd-auto'
+      AND disabled = 0;
+  resolution: |
+    Time Machine is not configured or has been disabled. Configure a backup
+    destination via System Settings → General → Time Machine, or verify that
+    the approved third-party backup agent (Druva, Backblaze, CrashPlan) is
+    running via the backup-agent-running.yml compliance policy. If using a
+    third-party agent, this operational policy can be excluded from the watchlist.
+
+  platform: darwin
+  critical: false

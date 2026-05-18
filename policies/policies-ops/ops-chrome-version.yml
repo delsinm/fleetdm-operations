@@ -1,0 +1,55 @@
+---
+# ops-chrome-version.yml
+# FleetDM Operational Health Policy: Chrome version current (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Patching
+# Alert priority:  MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Checks that Google Chrome is installed at a minimum required version.
+# Chrome is one of the most frequently exploited applications on managed
+# endpoints — it ships with its own JavaScript engine, PDF renderer, and
+# network stack, all of which are high-value attack surfaces.
+#
+# Chrome releases a new stable version approximately every 4 weeks, often
+# including security fixes for actively exploited vulnerabilities. An
+# outdated Chrome is frequently more dangerous than an outdated OS on
+# endpoints where users spend most of their time in the browser.
+#
+# Version threshold: 120.0
+# Update this threshold monthly when Chrome releases a new stable version.
+# Track current stable version at: https://chromereleases.googleblog.com
+#
+# Note: Chrome auto-updates silently in the background when running.
+# This policy failing typically means Chrome has not been opened recently
+# (auto-update requires the browser to run), or auto-update has been
+# disabled. Pair with ops-chrome-autoupdate.yml to distinguish these cases.
+#
+# Action on failure:
+#   Ask the user to open Chrome — it will auto-update on launch.
+#   If Chrome auto-update is disabled, investigate via ops-chrome-autoupdate.yml.
+#   If Chrome is not installed, verify browser policy for this device role.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Chrome version current (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that Google Chrome is installed at a minimum required version."
+  query: >
+    SELECT 1 FROM apps
+    WHERE name = 'Google Chrome.app'
+      AND bundle_short_version >= '120.0';
+  resolution: |
+    Chrome is below the minimum version (120.0) or not installed.
+    Ask the user to open Chrome -- it will auto-update on launch.
+    If auto-update is disabled, check ops-chrome-autoupdate policy.
+    Update the version threshold in this policy monthly to track
+    the current Chrome stable release.
+  platform: darwin
+  critical: false

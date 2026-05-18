@@ -1,0 +1,66 @@
+---
+# ops-spotlight-enabled.yml
+# FleetDM Operational Health Policy: Spotlight indexing not disabled (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Security / Evasion Detection
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Spotlight indexing is not disabled
+#
+# Checks that Spotlight indexing has not been administratively disabled.
+# Spotlight is macOS's system-wide search and indexing service. Disabling
+# it is unusual on a managed corporate Mac and can indicate:
+#
+#   Evasion:
+#     Disabling Spotlight prevents forensic tools and security products
+#     from finding files by content. Some threat actors disable indexing
+#     to slow forensic investigation of a compromised device.
+#
+#   Privacy tool misuse:
+#     Some privacy-focused applications or user scripts disable Spotlight
+#     to prevent content being indexed. Legitimate but should be via
+#     managed policy, not ad-hoc.
+#
+#   Misconfiguration:
+#     A Kandji or other MDM profile may have inadvertently disabled
+#     Spotlight as a side effect of another setting.
+#
+# Note: this checks for a managed policy disabling Spotlight. If Spotlight
+# is disabled via a user preference (not a managed policy), this query
+# will return a passing result since it is not in the managed_policies
+# table. A more comprehensive check would query both managed and user
+# preferences, but the managed check catches the more concerning case.
+#
+# Action on failure:
+#   Determine whether the disable was intentional (managed policy) or
+#   unexpected (user or application action). Re-enable if unintentional.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Spotlight indexing not disabled (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Spotlight indexing is not disabled"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM managed_policies
+      WHERE domain = 'com.apple.Spotlight'
+        AND name = 'disabled'
+        AND value = '1'
+    );
+  resolution: |
+    Spotlight indexing has been disabled via a managed policy. If this is
+    intentional (privacy requirement), document the exception. If unexpected,
+    identify which Kandji profile set this preference and remove it.
+    Re-enable Spotlight: mdutil -a -i on
+    If a non-managed source disabled Spotlight, investigate why.
+
+  platform: darwin
+  critical: false

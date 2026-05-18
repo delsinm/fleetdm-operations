@@ -1,0 +1,95 @@
+---
+# threat-unknown-launch-agents.yml
+# FleetDM Threat Hunting Policy: No unknown LaunchAgent persistence (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Persistence Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# LaunchAgents run per-user at login. Many legitimate applications install
+# them. Before deploying, run this Fleet live query on healthy devices to
+# establish your baseline:
+#
+#   SELECT name, path, program FROM launchd
+#   WHERE (path LIKE '/Library/LaunchAgents/%'
+#          OR path LIKE '/Users/%/Library/LaunchAgents/%')
+#   AND name NOT LIKE 'com.apple.%';
+#
+# Common entries to add to your allowlist:
+#   com.google.keystone.agent         (Google software updater)
+#   com.microsoft.autoupdate.fba      (Microsoft AutoUpdate)
+#   com.spotify.webhelper             (Spotify)
+#   com.dropbox.DropboxMacUpdate      (Dropbox)
+#   com.adobe.ARMDCHelper             (Adobe)
+#   com.crowdstrike.falcon.App        (CrowdStrike user agent)
+#   us.zoom.ZoomDaemon                (Zoom)
+#
+# User-level LaunchAgents (~/ path) are higher risk than system-level ones
+# (/Library/ path) because any user can install them without admin rights.
+# Checks for LaunchAgents from vendors not in the approved allowlist.
+# LaunchAgents run per-user at login and are a common persistence mechanism
+# because they can be installed without admin privileges.
+#
+# Malware preference for LaunchAgents:
+#   - No admin password required to install (lower barrier than LDs)
+#   - Run automatically at every user login
+#   - Can be installed by a compromised user account or browser exploit
+#   - Adware, spyware, and info-stealers heavily use this mechanism
+#   - Ransomware uses them to re-launch if the main process is killed
+#
+# The query checks both /Library/LaunchAgents/ (system-wide, requires admin)
+# and /Users/*/Library/LaunchAgents/ (per-user, no admin needed).
+# Per-user agents are the higher-risk category.
+#
+# A LaunchAgent in a user's home directory from an unknown vendor is
+# a strong indicator of compromise or unwanted software installation.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unknown LaunchAgent persistence (macOS)
+  description: "[THREAT HUNTING] Checks for LaunchAgents from vendors not in the approved allowlist."
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM launchd
+      WHERE (
+        path LIKE '/Library/LaunchAgents/%'
+        OR path LIKE '/Users/%/Library/LaunchAgents/%'
+      )
+        AND name NOT LIKE 'com.apple.%'
+        AND name NOT IN (
+          'com.google.keystone.agent',
+          'com.google.Chrome.canary',
+          'com.microsoft.autoupdate.fba',
+          'com.spotify.webhelper',
+          'com.adobe.ARMDCHelper',
+          'com.crowdstrike.falcon.App',
+          'us.zoom.ZoomDaemon',
+          'com.1password.1password-launcher'
+          -- ADD YOUR ENVIRONMENT'S LEGITIMATE AGENTS HERE
+          -- Run baseline query on healthy devices first (see ALLOWLIST note above)
+        )
+    );
+  resolution: |
+    An unknown LaunchAgent was detected. Investigate before removing:
+    1. Identify it: launchctl list | grep -v com.apple
+    2. Read the plist: cat [path-to-plist]
+    3. Find and hash the associated binary: shasum -a 256 [binary]
+    4. Check on VirusTotal: https://www.virustotal.com
+    5. If malicious: isolate device, escalate to IR team
+    6. If adware/PUP: remove plist and binary, check browser extensions
+    7. If legitimate: add to policy allowlist with documentation
+    Per-user agents (/Users/*/Library/LaunchAgents/) installed without
+    IT knowledge require investigation regardless of apparent legitimacy.
+  platform: darwin
+  critical: true

@@ -1,0 +1,82 @@
+---
+# threat-encrypted-file-extensions.yml
+# FleetDM Threat Hunting Policy: No mass encrypted file extensions detected (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Ransomware Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# Checks for proliferation of file extensions commonly appended by
+# ransomware during the encryption process. This policy attempts to
+# detect active or recent ransomware encryption before the ransom note
+# is even written -- catching the encryption in progress.
+#
+# Threshold: 5 files with ransomware-associated extensions in Documents
+# Five files is a conservative threshold that strongly suggests active
+# ransomware rather than a coincidental file. Legitimate software does
+# not create files with these extensions in bulk.
+#
+# Extensions covered and associated ransomware families:
+#   .encrypted    Generic / multiple families
+#   .locked       Multiple families including Locky variants
+#   .crypto       CryptoLocker, CryptXXX variants
+#   .crypted      Cerber, CryptXXX variants
+#   .locky        Locky ransomware (2016+, still active variants)
+#   .enc          Multiple families
+#   .zepto        Zepto ransomware (Locky successor)
+#   .osiris       Osiris ransomware
+#   .thor         Thor ransomware
+#
+# Limitation: modern sophisticated ransomware uses randomised extensions
+# (e.g. BlackCat/ALPHV uses random 7-character extensions) specifically
+# to evade this type of detection. This policy catches less sophisticated
+# families more reliably than advanced threats.
+#
+# Combined with threat-ransom-notes.yml, these two policies provide
+# two detection opportunities: during encryption and after completion.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No mass encrypted file extensions detected (macOS)
+  description: "[THREAT HUNTING] Checks for proliferation of file extensions commonly appended by"
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM file
+      WHERE directory LIKE '/Users/%/Documents%'
+        AND (
+          filename LIKE '%.encrypted'
+          OR filename LIKE '%.locked'
+          OR filename LIKE '%.crypto'
+          OR filename LIKE '%.crypted'
+          OR filename LIKE '%.locky'
+          OR filename LIKE '%.enc'
+          OR filename LIKE '%.zepto'
+          OR filename LIKE '%.osiris'
+          OR filename LIKE '%.thor'
+        )
+    ) < 5;
+  resolution: |
+    POSSIBLE ACTIVE RANSOMWARE -- 5 or more files with known ransomware
+    extensions detected in user Documents. Treat as active incident.
+    IMMEDIATELY:
+    1. Isolate the device from all networks NOW
+    2. Do NOT shut down -- preserve volatile state
+    3. Check if encryption is still in progress: monitor file activity
+    fs_usage | grep -E '\.encrypted|\.locked|\.crypto'
+    4. Alert IR team immediately
+    5. Check backup integrity and isolate backup systems
+    6. Look for ransom notes: find /Users -name 'DECRYPT_*' 2>/dev/null
+    7. Determine encryption scope: find /Users -name '*.encrypted' | wc -l
+    Early isolation during active encryption limits total damage.
+    Every minute matters -- contain first, investigate second.
+  platform: darwin
+  critical: true

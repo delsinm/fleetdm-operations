@@ -1,0 +1,61 @@
+---
+# ops-promiscuous-interface.yml
+# FleetDM Operational Health Policy: No network interface in promiscuous mode (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Security
+# Alert priority: HIGH
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: No network interface operating in promiscuous mode
+#
+# Checks that no active network interface is in promiscuous mode. An interface
+# in promiscuous mode captures all network traffic passing through the network
+# segment, not just traffic addressed to that device.
+#
+# Legitimate uses of promiscuous mode:
+#   - Dedicated network monitoring appliances
+#   - Packet capture tools run deliberately by IT (Wireshark, tcpdump)
+#   - Virtual machine hypervisors for bridged networking
+#
+# Suspicious uses on a managed endpoint:
+#   - Malware performing network reconnaissance or credential harvesting
+#   - An attacker who has compromised the device and is sniffing network traffic
+#   - A rogue packet capture tool installed without IT knowledge
+#
+# Loopback (lo0) is excluded from this check as it is expected to be in
+# a special mode. Only physical and virtual network interfaces are checked.
+#
+# Action on failure: HIGH PRIORITY
+#   Immediately investigate which process enabled promiscuous mode.
+#   sudo tcpdump -D will show interfaces. lsof can identify what has
+#   the interface open. Treat as a potential security incident.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No network interface in promiscuous mode (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: No network interface operating in promiscuous mode"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM interface_details
+      WHERE promiscuous = 1
+        AND interface NOT LIKE 'lo%'
+        AND interface NOT LIKE 'bridge%'
+    );
+  resolution: |
+    A network interface is in promiscuous mode — this is unusual on a managed
+    endpoint and should be investigated immediately. Identify the interface:
+    ifconfig | grep PROMISC
+    Identify which process enabled it: sudo lsof -i
+    If not related to an approved IT activity (packet capture, network
+    troubleshooting), treat as a security incident and escalate.
+
+  platform: darwin
+  critical: false

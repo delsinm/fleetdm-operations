@@ -1,0 +1,63 @@
+---
+# ops-unsigned-processes.yml
+# FleetDM Operational Health Policy: No unsigned processes running from Applications (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Security
+# Alert priority: HIGH
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: No unsigned processes running from /Applications
+#
+# Checks that all processes running from the /Applications directory are
+# code-signed. On a managed Mac with Gatekeeper enabled, unsigned applications
+# should not be able to run — if they are, it indicates one of:
+#   - Gatekeeper was bypassed or disabled (check sip-enabled.yml and
+#     gatekeeper-enabled.yml compliance policies)
+#   - A developer build or test application was installed without IT knowledge
+#   - Malware that achieved execution despite Gatekeeper
+#   - A legitimate application with a broken or expired signature
+#
+# Note: some legitimate applications may have broken signatures due to
+# post-installation modification (auto-updaters that modify the bundle
+# without re-signing). These will surface as false positives and should
+# be added to an allowlist.
+#
+# The query joins processes to the signature table. Applications not in
+# /Applications (e.g. command line tools in /usr/local/bin) are excluded
+# as they commonly run unsigned.
+#
+# Action on failure: HIGH PRIORITY
+#   Identify the unsigned process and determine whether it is legitimate.
+#   If not recognised, treat as a potential security incident.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unsigned processes running from Applications (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: No unsigned processes running from /Applications"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM processes p
+      JOIN signature s ON p.path = s.path
+      WHERE s.signed = 0
+        AND p.path LIKE '/Applications/%'
+        AND p.pid > 1
+    );
+  resolution: |
+    An unsigned process is running from /Applications. Identify it:
+    SELECT name, path FROM processes WHERE pid > 1
+    AND path LIKE '/Applications/%'
+    Cross-reference with: spctl --assess --type execute /path/to/app
+    If the application is legitimate but has a broken signature, reinstall
+    it from the official source. If the application is unrecognised,
+    treat as a potential security incident and escalate immediately.
+
+  platform: darwin
+  critical: false

@@ -1,0 +1,63 @@
+---
+# ops-firefox-unsigned-extensions.yml
+# FleetDM Operational Health Policy: No unsigned Firefox extensions active (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:        Browser / Security
+# Alert priority:  HIGH
+# Auto-remediable: No — requires human investigation
+#
+# Checks that all active Firefox extensions are signed by Mozilla.
+# Unlike Chrome, Firefox requires all extensions to be signed by Mozilla
+# (with the exception of Developer Edition and Nightly builds, and
+# enterprise deployments with signature enforcement disabled).
+#
+# An unsigned active extension in Firefox indicates one of:
+#   - A developer testing an unpublished extension (legitimate but
+#     should only be present on developer machines)
+#   - Enterprise signature enforcement has been disabled, allowing
+#     unsigned extensions to run (a security configuration gap)
+#   - Malware that has disabled signature enforcement to load itself
+#     as a Firefox extension
+#
+# signed_state values in osquery:
+#   -1  = unknown / not applicable
+#    0  = unsigned
+#    1  = signed by Mozilla
+#    2  = signed but not by Mozilla (preliminary review)
+#
+# Action on failure: HIGH PRIORITY
+#   Identify the unsigned extension:
+#   SELECT name, identifier, version, signed_state FROM firefox_addons
+#   WHERE type = 'extension' AND signed_state != 1 AND active = 1
+#   Determine whether signature enforcement has been disabled in Firefox
+#   enterprise policy. If an unsigned extension is present without a
+#   clear legitimate reason, treat as a potential security incident.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unsigned Firefox extensions active (macOS)
+  description: "[OPERATIONAL HEALTH] Checks that all active Firefox extensions are signed by Mozilla."
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM firefox_addons
+      WHERE type = 'extension'
+        AND signed_state = 0
+        AND active = 1
+    );
+  resolution: |
+    One or more active Firefox extensions are unsigned. Identify them:
+    SELECT name, identifier, version, signed_state FROM firefox_addons
+    WHERE type = 'extension' AND signed_state = 0 AND active = 1
+    If legitimate (developer testing), confirm the extension is expected
+    on this device. If unrecognised, remove it immediately via
+    Firefox menu -> Add-ons and Themes -> Extensions, and investigate
+    whether Firefox signature enforcement has been disabled.
+  platform: darwin
+  critical: false

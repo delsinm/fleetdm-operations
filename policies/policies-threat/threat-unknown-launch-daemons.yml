@@ -1,0 +1,97 @@
+---
+# threat-unknown-launch-daemons.yml
+# FleetDM Threat Hunting Policy: No unknown LaunchDaemon persistence (macOS)
+#
+# THREAT HUNTING POLICY
+# ---------------------
+# This policy detects indicators of compromise, malware persistence,
+# and active threats. It is NOT a compliance or operational health policy.
+# All findings require immediate human investigation.
+#
+# Category:        Persistence Detection
+# Alert priority:  HIGH
+# Auto-remediable: NO — DO NOT auto-remediate. Preserve evidence first.
+# EDR relationship: Complements EDR by catching persistence and residue
+#                   that survives reboot or evades real-time detection.
+#
+# ALLOWLIST REQUIRED — READ BEFORE DEPLOYING
+# -------------------------------------------
+# This policy will produce false positives until you build an allowlist
+# of legitimate LaunchDaemons present in your environment. Do not deploy
+# to production without first running the following Fleet live query on
+# a representative sample of healthy devices to establish your baseline:
+#
+#   SELECT name, path, program FROM launchd
+#   WHERE path LIKE '/Library/LaunchDaemons/%'
+#   AND name NOT LIKE 'com.apple.%';
+#
+# Add every legitimate result to the NOT IN list in the query below.
+# Common entries you will likely need to add:
+#   com.crowdstrike.falcon.App      (CrowdStrike)
+#   com.kandji.agent                (Kandji agent)
+#   com.google.keystone.daemon      (Google software updater)
+#   com.microsoft.autoupdate.helper (Microsoft AutoUpdate)
+#   com.adobe.adobeupdatedaemon     (Adobe updater)
+#   com.1password.1password-helper  (1Password)
+#   com.jamf.management.daemon      (Jamf, if previously enrolled)
+#
+# Build your allowlist before deploying. A policy that fires constantly
+# due to false positives will be ignored — defeating its purpose entirely.
+# Checks for LaunchDaemons in /Library/LaunchDaemons/ from vendors not in
+# the approved allowlist. LaunchDaemons run as root at system boot, before
+# any user logs in, making them one of the highest-value persistence
+# mechanisms for malware.
+#
+# Why LaunchDaemons are a primary persistence target:
+#   - Run as root automatically at every boot (maximum privilege)
+#   - Survive user logouts and reboots
+#   - Execute before security tools may be fully initialized
+#   - Commonly used by ransomware to re-launch payload if killed
+#   - Remote Access Trojans (RATs) use these to maintain persistence
+#     even if the user notices and kills the visible process
+#
+# This policy checks /Library/LaunchDaemons/ (system-wide, root-owned).
+# User-level LaunchAgents are covered by threat-unknown-launch-agents.yml.
+#
+# How to respond to a hit:
+#   1. Do NOT immediately delete the file -- preserve evidence
+#   2. Identify the LaunchDaemon: cat /Library/LaunchDaemons/[name].plist
+#   3. Identify the associated binary from the ProgramArguments key
+#   4. Check the binary with VirusTotal: sha256sum [binary-path]
+#   5. If malicious: isolate the device immediately, escalate to IR
+#   6. If legitimate software not yet allowlisted: add to allowlist
+
+apiVersion: v1
+kind: policy
+spec:
+  name: No unknown LaunchDaemon persistence (macOS)
+  description: "[THREAT HUNTING] Checks for LaunchDaemons in /Library/LaunchDaemons/ from vendors not in"
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM launchd
+      WHERE path LIKE '/Library/LaunchDaemons/%'
+        AND name NOT LIKE 'com.apple.%'
+        AND name NOT IN (
+          'com.crowdstrike.falcon.App',
+          'com.crowdstrike.falcon.Agent',
+          'com.kandji.agent',
+          'com.google.keystone.daemon',
+          'com.microsoft.autoupdate.helper',
+          'com.adobe.adobeupdatedaemon',
+          'com.1password.1password-helper'
+          -- ADD YOUR ENVIRONMENT'S LEGITIMATE DAEMONS HERE
+          -- Run baseline query on healthy devices first (see ALLOWLIST note above)
+        )
+    );
+  resolution: |
+    An unknown LaunchDaemon was detected. Do NOT delete it immediately.
+    Preserve evidence and investigate:
+    1. Identify it: sudo cat /Library/LaunchDaemons/[name].plist
+    2. Find the associated binary from ProgramArguments
+    3. Hash the binary: shasum -a 256 [binary-path]
+    4. Check hash on VirusTotal: https://www.virustotal.com
+    5. If confirmed malicious: isolate device, escalate to IR team
+    6. If legitimate software: add the launchd name to the policy allowlist
+    and document the exception. Never silently allowlist without investigation.
+  platform: darwin
+  critical: true

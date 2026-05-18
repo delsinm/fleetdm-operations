@@ -1,0 +1,60 @@
+---
+# ops-process-count.yml
+# FleetDM Operational Health Policy: Running process count within normal range (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Performance / Security
+# Alert priority: MEDIUM
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: Process count within normal range
+#
+# Checks that the number of running non-system processes is within an
+# expected range. Deviations indicate potential issues:
+#
+#   Too few (< 10):
+#     The device may be in an abnormal state — very few processes running
+#     could indicate a system that just booted or has crashed and recovered.
+#     Rarely a problem but worth noting.
+#
+#   Too many (> 300):
+#     Process accumulation can indicate:
+#     - A process spawning excessive child processes (potential malware)
+#     - A runaway script or automation creating processes without cleanup
+#     - A zombie process accumulation issue requiring a restart
+#     - Browser or Electron app tab/worker process explosion
+#
+# The threshold of 300 is generous. Typical managed Macs run 80-150
+# processes. Adjust to match your fleet baseline by running:
+#   SELECT COUNT(*) FROM processes WHERE parent != 0
+# across a sample of healthy devices.
+#
+# Action on failure (too many):
+#   Check Activity Monitor for processes with high child counts.
+#   A restart often resolves transient accumulation.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: Running process count within normal range (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: Process count within normal range"
+
+  query: >
+    SELECT 1 WHERE (
+      SELECT COUNT(*) FROM processes
+      WHERE parent != 0
+    ) BETWEEN 10 AND 300;
+  resolution: |
+    Process count is outside the expected range (10-300). Too many processes:
+    open Activity Monitor and sort by process count or look for parent
+    processes with many children. A restart often resolves transient
+    accumulation. If a specific process is spawning excessively, investigate
+    whether it is legitimate software or a potential security concern.
+
+  platform: darwin
+  critical: false

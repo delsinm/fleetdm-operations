@@ -1,0 +1,60 @@
+---
+# ops-ssh-known-hosts.yml
+# FleetDM Operational Health Policy: SSH known_hosts file within expected size (macOS)
+#
+# OPERATIONAL HEALTH POLICY
+# -------------------------
+# This policy monitors fleet operational health, not regulatory compliance.
+# It is designed to surface conditions that require human investigation
+# rather than automated remediation via Kandji blankpush.
+#
+# Category:       Behaviour
+# Alert priority: LOW
+# Auto-remediable: No — requires human investigation
+#
+# Operational health policy: SSH known_hosts file not unusually large
+#
+# Checks that no user's SSH known_hosts file exceeds 100KB. The known_hosts
+# file stores fingerprints of remote hosts the user has connected to via SSH.
+# An unusually large file suggests:
+#   - The device has been used to connect to an unusually large number of
+#     remote hosts — potentially indicative of lateral movement or
+#     unauthorised remote access activity
+#   - Automated scripts running SSH connections to many hosts
+#   - A developer with unusually broad infrastructure access
+#
+# 100KB is approximately 1,000-2,000 host entries. A typical developer
+# might have 20-100 entries. More than 1,000 entries on a general workforce
+# device is worth reviewing.
+#
+# Note: this is a behavioural indicator, not a security control. The presence
+# of many known_hosts entries is not inherently malicious, but is unusual
+# for non-developer roles and may warrant a conversation with the user.
+# Context matters significantly for this policy.
+#
+# Action on failure:
+#   Review the known_hosts file content with the user.
+#   Confirm the remote hosts are legitimate and within the user's role.
+
+apiVersion: v1
+kind: policy
+spec:
+  name: SSH known_hosts file within expected size (macOS)
+  description: "[OPERATIONAL HEALTH] Operational health policy: SSH known_hosts file not unusually large"
+
+  query: >
+    SELECT 1 WHERE NOT EXISTS (
+      SELECT 1 FROM file
+      WHERE path LIKE '/Users/%/.ssh/known_hosts'
+        AND size > 102400
+    );
+  resolution: |
+    A user's SSH known_hosts file exceeds 100KB, suggesting connections to
+    an unusually large number of remote hosts. Review the file content:
+    cat ~/.ssh/known_hosts | wc -l  (to see entry count)
+    Discuss with the user to confirm the remote hosts are legitimate and
+    within their role. If unauthorised SSH activity is suspected, escalate
+    to a security investigation.
+
+  platform: darwin
+  critical: false
