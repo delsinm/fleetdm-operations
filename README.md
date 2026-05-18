@@ -1,6 +1,8 @@
+![tugboat_sm](./images/tugboat_sm.png)
+
 # FleetDM Operations, Helpdesk & Threat Detection Policies
 
-This repository contains **FleetDM policy definitions** for macOS endpoint fleets, organised into three operational tiers: system and browser health monitoring, proactive end user computing support, and threat hunting for indicators of
+This repository contains **FleetDM policy definitions** for macOS endpoint fleets, organised into three operational tiers: system and browser health monitoring, proactive end user computing support, and threat hunting for indicators of  
 compromise and ransomware.
 
 These policies are designed to surface conditions that require human investigation.
@@ -9,7 +11,7 @@ These policies are designed to surface conditions that require human investigati
 
 ## What is FleetDM?
 
-[FleetDM](https://fleetdm.com) is an open-source endpoint visibility platform built on [osquery](https://osquery.io). It deploys a lightweight agent on every managed device that continuously checks system state by running SQL queries
+[FleetDM](https://fleetdm.com) is an open-source endpoint visibility platform built on [osquery](https://osquery.io). It deploys a lightweight agent on every managed device that continuously checks system state by running SQL queries  
 against the operating system — think of it as a relational database view into your entire Mac fleet.
 
 Each **policy** in Fleet is a SQL query that returns rows if a condition is met and no rows if it is not. Fleet evaluates every policy on every enrolled device and reports pass/fail results in real time.
@@ -20,8 +22,8 @@ Each **policy** in Fleet is a SQL query that returns rows if a condition is met 
 SELECT 1 FROM processes WHERE name = 'falcond';
 ```
 
-If `falcond` is running — the query returns a row — the device passes.
-If it is not running — no rows — the device fails. Fleet surfaces that failure
+If `falcond` is running — the query returns a row — the device passes.  
+If it is not running — no rows — the device fails. Fleet surfaces that failure  
 so you can act on it.
 
 ---
@@ -61,6 +63,7 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 **Who responds:** IT team — investigate the device, reach out to the user, or schedule maintenance.
 
 **Examples:**
+
 - Battery cycle count approaching end of life
 - Chrome version more than one release behind current
 - Unsigned extensions loaded in Firefox
@@ -78,6 +81,7 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 **Who responds:** IT team — reach out to the user proactively.
 
 **Examples:**
+
 - iCloud storage is full (user's files will stop syncing)
 - Zoom has crashed 3+ times (user will have a bad meeting)
 - macOS update hasn't completed in 7 days (user will get repeated update prompts)
@@ -86,16 +90,17 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 
 ### Tier 3 — Threat Hunting (`fleetdm-operations/policies-threat/`)
 
-**What it does:** looks for indicators of compromise, malware persistence
+**What it does:** looks for indicators of compromise, malware persistence  
 mechanisms, active C2 channels, and ransomware activity.
 
-**When it fires:** when something suspicious that warrants security investigation
+**When it fires:** when something suspicious that warrants security investigation  
 is detected.
 
-**Who responds:** security team or IR team — investigate as a potential incident.
+**Who responds:** security team or IR team — investigate as a potential incident.  
 **Do not auto-remediate. Preserve evidence first.**
 
 **Examples:**
+
 - A process is running from `/tmp/` (malware staging location)
 - A LaunchDaemon from an unknown vendor appeared overnight
 - An established connection to a known Metasploit port (4444)
@@ -211,14 +216,16 @@ Six threat hunting policies require allowlisting before deployment. Without an a
 
 **Policies that require allowlisting (marked ⚠️ in the threat hunting tables):**
 
-| Policy | What to allowlist |
-|---|---|
-| `threat-unknown-launch-daemons.yml` | LaunchDaemon names from legitimate software |
-| `threat-unknown-launch-agents.yml` | LaunchAgent names from legitimate software |
-| `threat-cron-jobs.yml` | Legitimate crontab entries if any exist |
-| `threat-fileless-processes.yml` | System processes that legitimately show on_disk=0 |
-| `threat-unexpected-listeners.yml` | Legitimate processes that open network listeners |
-| `threat-high-permission-extensions.yml` | Approved extension identifiers (not names) |
+
+| Policy                                  | What to allowlist                                 |
+| --------------------------------------- | ------------------------------------------------- |
+| `threat-unknown-launch-daemons.yml`     | LaunchDaemon names from legitimate software       |
+| `threat-unknown-launch-agents.yml`      | LaunchAgent names from legitimate software        |
+| `threat-cron-jobs.yml`                  | Legitimate crontab entries if any exist           |
+| `threat-fileless-processes.yml`         | System processes that legitimately show on_disk=0 |
+| `threat-unexpected-listeners.yml`       | Legitimate processes that open network listeners  |
+| `threat-high-permission-extensions.yml` | Approved extension identifiers (not names)        |
+
 
 ### How to build your allowlist
 
@@ -230,10 +237,10 @@ Each policy file contains a `ALLOWLIST REQUIRED` block with a baseline query to 
 Fleet UI → Queries → New query → paste the baseline query → Run on selected hosts
 ```
 
-**2. Collect results.** Every unique result from healthy devices is a candidate
+**2. Collect results.** Every unique result from healthy devices is a candidate  
 for your allowlist.
 
-**3. Investigate each entry** before adding it. Confirm what software it belongs
+**3. Investigate each entry** before adding it. Confirm what software it belongs  
 to. Do not blindly allowlist without understanding what you are excluding.
 
 **4. Update the policy query.** Add your entries to the `NOT IN (...)` clause:
@@ -257,8 +264,8 @@ query: >
 
 **6. Maintain the allowlist** when new software is deployed. When a new tool is rolled out via MDM, check whether it adds LaunchDaemons or LaunchAgents and update the relevant policies before they start generating false positives.
 
-> Use extension **identifiers** (not names) in the Chrome extension allowlist.
-> Extension names can be changed by publishers; identifiers are hash-based and
+> Use extension **identifiers** (not names) in the Chrome extension allowlist.  
+> Extension names can be changed by publishers; identifiers are hash-based and  
 > stable. Find identifiers in `chrome://extensions` with developer mode enabled.
 
 ---
@@ -267,17 +274,19 @@ query: >
 
 Some policy thresholds must be updated on a schedule. Add these to your IT operations calendar:
 
-| Cadence | Policy | What to update |
-|---|---|---|
-| Monthly | `ops-chrome-version.yml` | `bundle_short_version` threshold |
-| Monthly | `ops-firefox-version.yml` | `bundle_short_version` threshold |
-| Monthly | `ops-osquery-version.yml` | `version` threshold |
-| Quarterly | `ops-unexpected-kernel-extensions.yml` | Team ID allowlist |
-| Quarterly | `threat-unknown-launch-daemons.yml` | Daemon name allowlist |
-| Quarterly | `threat-unknown-launch-agents.yml` | Agent name allowlist |
-| Quarterly | `threat-high-permission-extensions.yml` | Extension identifier allowlist |
-| On new software deployment | `threat-unexpected-listeners.yml` | Process allowlist |
-| On new software deployment | `threat-fileless-processes.yml` | Process name allowlist |
+
+| Cadence                    | Policy                                  | What to update                   |
+| -------------------------- | --------------------------------------- | -------------------------------- |
+| Monthly                    | `ops-chrome-version.yml`                | `bundle_short_version` threshold |
+| Monthly                    | `ops-firefox-version.yml`               | `bundle_short_version` threshold |
+| Monthly                    | `ops-osquery-version.yml`               | `version` threshold              |
+| Quarterly                  | `ops-unexpected-kernel-extensions.yml`  | Team ID allowlist                |
+| Quarterly                  | `threat-unknown-launch-daemons.yml`     | Daemon name allowlist            |
+| Quarterly                  | `threat-unknown-launch-agents.yml`      | Agent name allowlist             |
+| Quarterly                  | `threat-high-permission-extensions.yml` | Extension identifier allowlist   |
+| On new software deployment | `threat-unexpected-listeners.yml`       | Process allowlist                |
+| On new software deployment | `threat-fileless-processes.yml`         | Process name allowlist           |
+
 
 ---
 
@@ -315,54 +324,58 @@ The resolution section of every `threat-*.yml` file contains specific investigat
 
 ### Operational health (29 policies)
 
-| Policy | Priority | Allowlist? |
-|---|---|---|
-| `ops-battery-health.yml` | LOW | No |
-| `ops-chrome-extension-count.yml` | LOW | No |
-| `ops-chrome-password-manager-disabled.yml` | MEDIUM | No |
-| `ops-chrome-safe-browsing.yml` | MEDIUM | No |
-| `ops-chrome-unsigned-extensions.yml` | HIGH | Yes |
-| `ops-chrome-version.yml` | MEDIUM | No |
-| `ops-crash-reports.yml` | LOW | No |
-| `ops-filevault-in-progress.yml` | MEDIUM | No |
-| `ops-firefox-unsigned-extensions.yml` | HIGH | No |
-| `ops-firefox-version.yml` | MEDIUM | No |
-| `ops-helpdesk-app-crashes.yml` | MEDIUM | No |
-| `ops-helpdesk-icloud-storage.yml` | LOW | No |
-| `ops-helpdesk-update-stale.yml` | LOW | No |
-| `ops-home-directory-permissions.yml` | MEDIUM | No |
-| `ops-login-items.yml` | LOW | No |
-| `ops-mdm-profile-count.yml` | MEDIUM | No |
-| `ops-memory-pressure.yml` | MEDIUM | No |
-| `ops-os-version-current.yml` | MEDIUM | No |
-| `ops-osquery-version.yml` | MEDIUM | No |
-| `ops-pending-restart.yml` | LOW | No |
-| `ops-process-count.yml` | MEDIUM | No |
-| `ops-promiscuous-interface.yml` | HIGH | No |
-| `ops-reboot-recent.yml` | LOW | No |
-| `ops-spotlight-enabled.yml` | MEDIUM | No |
-| `ops-ssh-known-hosts.yml` | LOW | No |
-| `ops-thermal-throttling.yml` | MEDIUM | No |
-| `ops-time-machine.yml` | LOW | No |
-| `ops-unexpected-kernel-extensions.yml` | HIGH | ⚠️ Yes |
-| `ops-unsigned-processes.yml` | HIGH | No |
+
+| Policy                                     | Priority | Allowlist? |
+| ------------------------------------------ | -------- | ---------- |
+| `ops-battery-health.yml`                   | LOW      | No         |
+| `ops-chrome-extension-count.yml`           | LOW      | No         |
+| `ops-chrome-password-manager-disabled.yml` | MEDIUM   | No         |
+| `ops-chrome-safe-browsing.yml`             | MEDIUM   | No         |
+| `ops-chrome-unsigned-extensions.yml`       | HIGH     | Yes        |
+| `ops-chrome-version.yml`                   | MEDIUM   | No         |
+| `ops-crash-reports.yml`                    | LOW      | No         |
+| `ops-filevault-in-progress.yml`            | MEDIUM   | No         |
+| `ops-firefox-unsigned-extensions.yml`      | HIGH     | No         |
+| `ops-firefox-version.yml`                  | MEDIUM   | No         |
+| `ops-helpdesk-app-crashes.yml`             | MEDIUM   | No         |
+| `ops-helpdesk-icloud-storage.yml`          | LOW      | No         |
+| `ops-helpdesk-update-stale.yml`            | LOW      | No         |
+| `ops-home-directory-permissions.yml`       | MEDIUM   | No         |
+| `ops-login-items.yml`                      | LOW      | No         |
+| `ops-mdm-profile-count.yml`                | MEDIUM   | No         |
+| `ops-memory-pressure.yml`                  | MEDIUM   | No         |
+| `ops-os-version-current.yml`               | MEDIUM   | No         |
+| `ops-osquery-version.yml`                  | MEDIUM   | No         |
+| `ops-pending-restart.yml`                  | LOW      | No         |
+| `ops-process-count.yml`                    | MEDIUM   | No         |
+| `ops-promiscuous-interface.yml`            | HIGH     | No         |
+| `ops-reboot-recent.yml`                    | LOW      | No         |
+| `ops-spotlight-enabled.yml`                | MEDIUM   | No         |
+| `ops-ssh-known-hosts.yml`                  | LOW      | No         |
+| `ops-thermal-throttling.yml`               | MEDIUM   | No         |
+| `ops-time-machine.yml`                     | LOW      | No         |
+| `ops-unexpected-kernel-extensions.yml`     | HIGH     | ⚠️ Yes     |
+| `ops-unsigned-processes.yml`               | HIGH     | No         |
+
 
 ### Threat hunting (12 policies)
 
-| Policy | Category | Allowlist? |
-|---|---|---|
-| `threat-cron-jobs.yml` | Persistence | ⚠️ Yes |
-| `threat-encrypted-file-extensions.yml` | Ransomware | No |
-| `threat-fileless-processes.yml` | Active Threat | ⚠️ Yes |
-| `threat-high-permission-extensions.yml` | Browser Threat | ⚠️ Yes |
-| `threat-login-items-unusual-path.yml` | Persistence | No |
-| `threat-modified-system-binaries.yml` | Rootkit | No |
-| `threat-processes-from-tmp.yml` | Active Threat | No |
-| `threat-ransom-notes.yml` | Ransomware | No |
-| `threat-suspicious-connections.yml` | Network / C2 | No |
-| `threat-unexpected-listeners.yml` | Network / C2 | ⚠️ Yes |
-| `threat-unknown-launch-agents.yml` | Persistence | ⚠️ Yes |
-| `threat-unknown-launch-daemons.yml` | Persistence | ⚠️ Yes |
+
+| Policy                                  | Category       | Allowlist? |
+| --------------------------------------- | -------------- | ---------- |
+| `threat-cron-jobs.yml`                  | Persistence    | ⚠️ Yes     |
+| `threat-encrypted-file-extensions.yml`  | Ransomware     | No         |
+| `threat-fileless-processes.yml`         | Active Threat  | ⚠️ Yes     |
+| `threat-high-permission-extensions.yml` | Browser Threat | ⚠️ Yes     |
+| `threat-login-items-unusual-path.yml`   | Persistence    | No         |
+| `threat-modified-system-binaries.yml`   | Rootkit        | No         |
+| `threat-processes-from-tmp.yml`         | Active Threat  | No         |
+| `threat-ransom-notes.yml`               | Ransomware     | No         |
+| `threat-suspicious-connections.yml`     | Network / C2   | No         |
+| `threat-unexpected-listeners.yml`       | Network / C2   | ⚠️ Yes     |
+| `threat-unknown-launch-agents.yml`      | Persistence    | ⚠️ Yes     |
+| `threat-unknown-launch-daemons.yml`     | Persistence    | ⚠️ Yes     |
+
 
 ---
 
@@ -371,5 +384,5 @@ The resolution section of every `threat-*.yml` file contains specific investigat
 - [FleetDM documentation](https://fleetdm.com/docs)
 - [osquery table reference](https://osquery.io/schema)
 - [osquery on macOS — supported tables](https://osquery.io/schema/5.10.0/#darwin)
-- [MITRE ATT&CK macOS techniques](https://attack.mitre.org/matrices/enterprise/macos/)
-  — useful for understanding what the threat policies are detecting
+- [MITRE ATT&CK macOS techniques](https://attack.mitre.org/matrices/enterprise/macos/)  
+— useful for understanding what the threat policies are detecting
