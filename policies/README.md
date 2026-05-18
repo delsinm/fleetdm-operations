@@ -1,4 +1,4 @@
-# FleetDM Operations, Helpdesk & Threat Hunting Policies
+# FleetDM Operations, Helpdesk & Threat Detection Policies
 
 This repository contains **FleetDM policy definitions** for macOS endpoint fleets, organised into three operational tiers: system and browser health monitoring, proactive end user computing support, and threat hunting for indicators of
 compromise and ransomware.
