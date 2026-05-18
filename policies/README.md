@@ -29,20 +29,21 @@ so you can act on it.
 ## What this repository covers
 
 ```
-fleet/
-├── policies-ops/       29 operational health policies
-│   ├── ops-*.yml           System health (hardware, MDM, OS, browser)
-│   ├── ops-chrome-*.yml    Chrome browser health
-│   ├── ops-firefox-*.yml   Firefox browser health
-│   └── ops-helpdesk-*.yml  Preventive support — catch issues before users notice
+fleetdm-operations/
+├── README.md                          This file
+├── policies-ops/                      Operational health policies
+│   ├── ops-*.yml                      System health (hardware, MDM, OS, browser)
+│   ├── ops-chrome-*.yml               Chrome browser health
+│   ├── ops-firefox-*.yml              Firefox browser health
+│   └── ops-helpdesk-*.yml             Preventive support — catch issues before users notice
 │
-└── policies-threat/    12 threat hunting policies
-    ├── Persistence detection (LaunchDaemons, LaunchAgents, cron, login items)
-    ├── Active threat detection (fileless processes, temp directory execution)
-    ├── Network / C2 detection (unexpected listeners, known bad ports)
-    ├── Browser threat detection (dangerous extension permissions)
-    ├── Rootkit / integrity detection (modified system binaries)
-    └── Ransomware detection (ransom notes, encrypted file proliferation)
+└── policies-threat/                   Threat detection policies
+    ├── Persistence detection          (LaunchDaemons, LaunchAgents, cron, login items)
+    ├── Active threat detection        (fileless processes, temp directory execution)
+    ├── Network / C2 detection         (unexpected listeners, known bad ports)
+    ├── Browser threat detection       (dangerous extension permissions)
+    ├── Rootkit / integrity detection  (modified system binaries)
+    └── Ransomware detection           (ransomware, encrypted file proliferation)
 ```
 
 All policies target **macOS** (Darwin). Each policy file is a self-contained YAML definition with the osquery query, resolution steps, and documentation explaining what it checks and why.
@@ -51,7 +52,7 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 
 ## The three policy tiers
 
-### Tier 1 — Operational Health (`fleet/policies-ops/`)
+### Tier 1 — Operational Health (`fleetdm-operations/policies-ops/`)
 
 **What it does:** monitors device hardware, software, OS, and browser state to surface conditions that need attention before they become user-visible problems.
 
@@ -68,7 +69,7 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 
 ---
 
-### Tier 2 — Preventive Support (`fleet/policies-ops/ops-helpdesk-*.yml`)
+### Tier 2 — Preventive Support (`fleetdm-operations/policies-ops/ops-helpdesk-*.yml`)
 
 **What it does:** catches conditions that will generate a support ticket if left unaddressed — before the user even notices.
 
@@ -83,7 +84,7 @@ All policies target **macOS** (Darwin). Each policy file is a self-contained YAM
 
 ---
 
-### Tier 3 — Threat Hunting (`fleet/policies-threat/`)
+### Tier 3 — Threat Hunting (`fleetdm-operations/policies-threat/`)
 
 **What it does:** looks for indicators of compromise, malware persistence
 mechanisms, active C2 channels, and ransomware activity.
@@ -123,7 +124,7 @@ The key distinction: **EDR catches the attack as it executes. Fleet finds the fo
 ## Repository structure
 
 ```
-fleet/
+fleetdm-operations/
 ├── policies-ops/
 │   ├── ops-battery-health.yml
 │   ├── ops-chrome-extension-count.yml
@@ -191,10 +192,10 @@ fleetctl login --address https://your-fleet-server.com
 
 ```bash
 # Operational health policies
-fleetctl apply -f fleet/policies-ops/
+fleetctl apply -f fleetdm-operations/policies-ops/
 
 # Threat hunting policies (read allowlist guidance first)
-fleetctl apply -f fleet/policies-threat/
+fleetctl apply -f fleetdm-operations/policies-threat/
 
 # Verify they were applied
 fleetctl get policies
